@@ -52,7 +52,7 @@ To install one, ChatGPT follows [ACTUALIZAR.md](ACTUALIZAR.md). `scripts/actuali
 2. Database changes only add: a new file in `drizzle/`, with a default value for every new column. Never edit a published file. The previous version must keep working with the new tables, because that is how a person goes back.
 3. A big new feature arrives turned off, with a switch in **Mi negocio**.
 4. Before changing the tables again, save a copy from the last version in `test/versiones/` and add it to `PUBLICADAS` in `test/actualizar.test.mjs`.
-5. Run `npm test`, merge, and push the tag `v<version>`. Push the tag before `novedades.json` reaches `main`, because the notice sends people to that tag.
+5. Run `npm test` and push the release commit as the branch `version-<version>`, before `novedades.json` reaches `main`, because the update guide downloads both versions from those branches. Then merge to `main`. Never change a `version-` branch after that.
 
 ## Limits
 

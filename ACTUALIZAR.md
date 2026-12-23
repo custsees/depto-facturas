@@ -26,8 +26,8 @@ Volver a una versión anterior en Sites recupera el código, **no los datos**. P
 ## 3. Comparar
 
 1. Descarga dos copias de este repositorio, cada una en su propia carpeta fuera del proyecto:
-   - **antes**: `https://github.com/custsees/depto-facturas/archive/refs/tags/v<versión que tiene>.zip`
-   - **nueva**: `https://github.com/custsees/depto-facturas/archive/refs/tags/v<versión nueva>.zip`
+   - **antes**: `https://github.com/custsees/depto-facturas/archive/refs/heads/version-<versión que tiene>.zip`
+   - **nueva**: `https://github.com/custsees/depto-facturas/archive/refs/heads/version-<versión nueva>.zip`
 2. Compara. Este comando solo informa:
 
    ```text
