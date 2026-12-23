@@ -5,6 +5,7 @@ import { AREA_DE } from "../oficina.js";
 import { coloresPropios } from "../personalizar.js";
 import { TEXTOS, fechaCorta, haceCuanto } from "../textos.js";
 import { avisoVersion } from "./actualizar.js";
+import { grafica } from "./flujo.js";
 import { forma, h, oculto } from "./html.js";
 import { pestanas } from "./trabajo.js";
 
@@ -54,7 +55,7 @@ ${x.estado === "lista" && h`<p class="respuesta">${x.respuesta}</p>${enlaces.len
 <p class="suave chica"><span class="sello">${dibujo(x.area)}${t.areas[x.area]?.quien ?? "Nora"}</span> ${x.estado === "lista" ? t.vias[x.via] : t.estadosTarea[x.estado]}</p></div></li>`;
 }
 
-const pregunta = (cual, t, campos) => forma("/preguntar", { rapida: cual, ...campos }, h`<button class="ficha">${t.rapidas[cual].pide}</button>`);
+const pregunta = (cual, t, campos) => forma("/preguntar", { rapida: cual, ...campos }, h`<button class="ficha" data-area="${RAPIDAS[cual]}">${t.rapidas[cual].pide}</button>`);
 
 // What it was, who did it if it was the person, and when.
 const hizo = (x, idioma, t) => `${x.que} (${x.equipo ? "" : `${t.por.persona.toLowerCase()}, `}${haceCuanto(x.cuando, idioma)})`;
@@ -77,6 +78,17 @@ const equipo = (areas, idioma, t) =>
 const dia = (ronda, t) =>
   h`<section class="dia de-nora"><h2>${dibujo("nora")}${t.dia.titulo}</h2>${ronda.length ? h`<ul>${ronda.map((x) => h`<li class="de-${x.area}"><a href="/?area=${x.area}" data-suave><span class="icono">${dibujo(x.area)}</span><span>${x.texto}</span></a></li>`)}</ul>` : h`<p>${t.dia.nada}</p>`}</section>`;
 
+// The money of every area at once. It opens from the boards of the 3D office, or from its button.
+function pizarra(o, idioma, t) {
+  const w = t.pizarra;
+  const monto = (v) => dinero(v, idioma);
+  const { p } = o;
+  return h`<dialog class="pizarra" id="pizarra" aria-labelledby="pizarra-titulo"><div class="renglon"><h2 id="pizarra-titulo">${w.titulo}</h2><form method="dialog"><button class="claro">${t.cerrar}</button></form></div>
+<dl class="cifras"><div><dt>${o.debe ? t.teDeben : t.nadaDeben}</dt><dd>${monto(o.debe)}</dd></div><div><dt>${t.hoyTienes}</dt><dd>${monto(p.saldo)}</dd></div><div class="entra"><dt>${w.entra}</dt><dd>+${monto(p.entra)}</dd></div><div class="sale"><dt>${w.sale}</dt><dd>−${monto(p.sale)}</dd></div></dl>
+<div class="pizarra-partes"><section class="pizarra-areas"><h3>${w.areas}</h3><ul>${o.areas.map((x) => h`<li class="de-${x.area}"><a href="/?area=${x.area}" data-suave><span class="placa">${dibujo(x.area)}${t.areas[x.area].nombre}<span class="abre" aria-hidden="true">→</span></span><dl>${x.datos.map(([nombre, valor, alerta]) => h`<div><dt>${nombre}</dt><dd class="num${alerta && " alerta"}">${valor}</dd></div>`)}</dl></a></li>`)}</ul></section>
+<section class="pizarra-dias"><h3>${w.dias}</h3>${grafica(p, idioma, t)}<p><a href="/flujo">${w.verFlujo}</a></p></section></div></dialog>`;
+}
+
 export function oficina({ idioma, o, tareas, area, abierta, clave, llega, novedad }) {
   const t = TEXTOS[idioma];
   const { areas, pendientes } = o;
@@ -84,20 +96,21 @@ export function oficina({ idioma, o, tareas, area, abierta, clave, llega, noveda
   const ruta = area ? `/?area=${area}` : "/";
   const quien = area ? t.areas[area].quien : "Nora";
   const escena = {
-    etiqueta: o.debe ? t.teDeben : t.nadaDeben, monto: dinero(o.debe, idioma), vencidas: o.vencidas, dias: o.dias.map((d) => d.saldo),
+    etiqueta: o.debe ? t.teDeben : t.nadaDeben, monto: dinero(o.debe, idioma), vencidas: o.vencidas, dias: o.p.dias.map((d) => d.saldo), entra: o.p.entra, sale: o.p.sale,
     areas: areas.map((x) => ({ area: x.area, estado: x.estado, paraTi: x.paraTi })), elegida: area, llega, colores: coloresPropios(),
   };
   const conversacion = abierta ? tareas.filter((x) => x.tarea_id <= abierta).slice(0, 4).reverse() : [];
   return h`<div class="edificio" data-oficina="${JSON.stringify(escena)}">
 <section class="sala"><header class="cifra" id="cifra"><h1>${o.debe ? h`<span>${t.teDeben}</span> ${dinero(o.debe, idioma).replace(/\.00$/, "")}` : t.nadaDeben}</h1>
-<p>${o.vencidas ? h`<a class="alerta" href="/?area=cobros" data-suave>${t.vencidoDe(dinero(o.vencido, idioma), o.vencidas)}</a>` : h`<span class="suave">${t.alDia}</span>`}</p></header>
+<p>${o.vencidas ? h`<a class="alerta" href="/?area=cobros" data-suave>${t.vencidoDe(dinero(o.vencido, idioma), o.vencidas)}</a>` : h`<span class="suave">${t.alDia}</span>`}</p><button class="claro ver-pizarra" type="button" data-pizarra="dinero" hidden>${t.pizarra.abrir}</button></header>
 <div class="escena"><canvas role="img" aria-label="${t.oficina}" hidden></canvas>
-<ul class="areas" id="areas">${areas.map((x) => h`<li class="de-${x.area}" data-area="${x.area}"><a href="/?area=${x.area}" data-suave${x.area === area && h([' aria-current="true"'])}><span class="placa">${dibujo(x.area)}${t.areas[x.area].nombre}</span>${x.paraTi > 0 && h`<b class="parati">${t.paraTi(x.paraTi)}</b>`}<span class="persona"><strong>${t.areas[x.area].quien}</strong>${!x.paraTi && h`<span class="estado ${x.estado}">${t.estados[x.estado]}</span>`}</span><span class="resumen${x.alerta && " alerta"}">${x.linea}</span></a></li>`)}</ul></div>
+<ul class="areas" id="areas">${areas.map((x) => h`<li class="de-${x.area}" data-area="${x.area}"><a href="/?area=${x.area}" data-suave${x.area === area && h([' aria-current="true"'])}><span class="placa">${dibujo(x.area)}${t.areas[x.area].nombre}</span>${x.paraTi > 0 && h`<b class="parati">${t.paraTi(x.paraTi)}</b>`}<span class="persona"><strong>${t.areas[x.area].quien}</strong>${!x.paraTi && h`<span class="estado ${x.estado}">${t.estados[x.estado]}</span>`}</span><span class="resumen${x.alerta && " alerta"}">${x.linea}</span></a></li>`)}</ul>
+<div class="corrientes" id="corrientes">${[["entra", "+", o.p.entra], ["sale", "−", o.p.sale]].map(([sentido, signo, v]) => v > 0 && h`<button class="${sentido}" type="button" data-pizarra="dias" data-sentido="${sentido}" hidden aria-label="${signo}${dinero(v, idioma)} ${t.pizarra[sentido]}"><span>${t.pizarra.corto[sentido]}</span><strong class="num">${signo}${dinero(v, idioma).replace(/\.00$/, "")}</strong></button>`)}</div></div>
 <div class="charla" id="charla">${conversacion.length > 0 && h`<div class="conversacion"><div class="charla-tope"><strong>${t.hablarCon(quien)}</strong><span class="fila"><a href="/tareas">${t.masTareas}</a><a href="${ruta}" data-suave>${t.cerrar}</a></span></div><ul data-charla aria-live="polite">${conversacion.map((x) => tarea(x, idioma, { ruta }))}</ul></div>`}
 ${!conversacion.length && !area && h`<div class="fichas">${EN_INICIO.map((r) => pregunta(r, t, { ruta }))}</div>`}
 <form class="caja de-${area ?? "nora"}" method="post" action="/preguntar" data-pensando="${t.trabajando}">${oculto("clave", clave)}${oculto("ruta", ruta)}${oculto("area", area ?? "nora")}<label><span>${t.hablarCon(quien)}</span><textarea name="texto" rows="1" maxlength="600" required placeholder="${t.hablarEj}"></textarea></label><button>${t.enviar}</button></form>
 <a class="afuera" href="/negocio#chatgpt">${t.desdeChatgpt}</a></div></section>
-<aside class="lado" id="lado">${mio ? panelArea(mio, { idioma, t, pendientes, ruta }) : h`${dia(o.ronda, t)}<section><h2>${t.decision}${pendientes.length > 0 && h` <b class="cuenta">${pendientes.length}</b>`}</h2>${pendientes.length ? h`<ul class="tarjetas">${pendientes.map((d) => decision(d, idioma, ruta))}</ul>` : h`<p class="suave">${t.decisionVacio}</p>`}</section>${avisoVersion(novedad, idioma)}${equipo(areas, idioma, t)}`}</aside></div>`;
+<aside class="lado" id="lado">${mio ? panelArea(mio, { idioma, t, pendientes, ruta }) : h`${dia(o.ronda, t)}<section><h2>${t.decision}${pendientes.length > 0 && h` <b class="cuenta">${pendientes.length}</b>`}</h2>${pendientes.length ? h`<ul class="tarjetas">${pendientes.map((d) => decision(d, idioma, ruta))}</ul>` : h`<p class="suave">${t.decisionVacio}</p>`}</section>${avisoVersion(novedad, idioma)}${equipo(areas, idioma, t)}`}</aside>${pizarra(o, idioma, t)}</div>`;
 }
 
 export function paginaTareas({ idioma, tareas }) {

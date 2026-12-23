@@ -1,5 +1,6 @@
 // The finance office in 3D. What piles up, lights up or flies here comes from real records: a sheet per draft,
-// a red folder per overdue invoice, the 30 days on the walls, and an envelope when a task is done.
+// a red folder per overdue invoice, the 30 days on the walls, an envelope when a task is done, coins for the money
+// that comes in and goes out in 30 days, and people who get up only when there is something to check.
 import {
   AmbientLight, BoxGeometry, CanvasTexture, CapsuleGeometry, Color, CylinderGeometry, DirectionalLight, Group, HemisphereLight,
   Mesh, MeshBasicMaterial, MeshStandardMaterial, OrthographicCamera, PCFShadowMap, PlaneGeometry, QuadraticBezierCurve3, Raycaster,
@@ -15,9 +16,21 @@ const MESAS = {
   cuentas: { lugar: [1, -1], color: "#ffc21a", piel: "#a86f4a", lado: 0.35 },
   flujo: { lugar: [1, 1], color: "#6d28d9", piel: "#70452c", lado: "derecha" },
 };
+// Where each person walks to check something, from their chair, on their own floor: Nora's table, the safe or their board.
+const PASEOS = {
+  facturas: { puntos: [[-1.05, -0.36], [-1.05, 1.32], [2.9, 1.32], [2.95, 1.2]], mira: Math.PI },
+  cobros: { puntos: [[-0.72, -0.36], [-0.72, -0.98], [1.14, -0.98], [1.3, 1.6], [1.38, 3.0]], mira: -Math.PI / 2 },
+  pagos: { puntos: [[-1.05, -0.36], [-1.05, 1.05], [2.16, 1.08]], mira: Math.PI },
+  cuentas: { puntos: [[-0.72, -0.36], [-0.72, -0.8], [0.1, -0.8]], mira: Math.PI },
+  flujo: { puntos: [[-0.72, -0.36], [-0.72, -0.8], [0.05, -0.8]], mira: Math.PI },
+};
+const SILLA = [-0.2, -0.34];
+const CAMINA = 1.9;
+const REVISA = 2.2;
+const CADA = 7;
 const C = { blanco: "#ffffff", gris: "#cfcfcf", oscuro: "#262626", hoja: "#4c9b62", tallo: "#efefef", rojo: "#c9152b", marca: "#ff7a1a", oro: "#f0b63a", papel: "#fffdf6" };
 
-export function crearOficina({ lienzo, marco, etiquetas, datos, quieta, oscura, alElegir }) {
+export function crearOficina({ lienzo, marco, etiquetas, datos, corrientes, quieta, oscura, alElegir, alAbrir }) {
   const pintor = new WebGLRenderer({ canvas: lienzo, alpha: true, antialias: true, powerPreference: "low-power" });
   pintor.setPixelRatio(Math.min(devicePixelRatio, 2));
   pintor.shadowMap.enabled = true;
@@ -69,6 +82,35 @@ export function crearOficina({ lienzo, marco, etiquetas, datos, quieta, oscura, 
         textura.needsUpdate = true;
       },
     };
+  }
+  // The arrows that say a board can be opened.
+  function flechas(p, x, y, lado) {
+    p.strokeStyle = "#595959";
+    p.lineWidth = lado / 7;
+    p.lineCap = p.lineJoin = "round";
+    p.beginPath();
+    for (const [de, a, b] of [[1, 1, 0], [0, 0, 1]]) {
+      const [px, py] = [x + a * lado, y + b * lado];
+      const s = de ? -1 : 1;
+      p.moveTo(px + s * lado * 0.42, py);
+      p.lineTo(px, py);
+      p.lineTo(px, py - s * lado * 0.42);
+      p.moveTo(px, py);
+      p.lineTo(px + s * lado * 0.4, py - s * lado * 0.4);
+    }
+    p.stroke();
+  }
+  // A board on a wall. It grows a little under the pointer, and opens when clicked.
+  const pizarras = [];
+  function pizarra(padre, vista, [w, h], pintada, lugar, giro = 0) {
+    const grupo = new Group();
+    grupo.position.set(...lugar);
+    grupo.rotation.y = giro;
+    grupo.userData.pizarra = { vista, w, h };
+    padre.add(grupo);
+    caja(grupo, m.oscuro, [w + 0.08, h + 0.08, 0.05], [0, 0, 0], 0.03);
+    poner(grupo, new PlaneGeometry(w, h), pintada.mat, 0, 0, 0.032).castShadow = false;
+    pizarras.push(grupo);
   }
   const letra = (p, peso, tamano) => (p.font = `${peso} ${tamano}px Figtree, system-ui, sans-serif`);
   function barras(p, dias, x, y, ancho, alto) {
@@ -132,7 +174,23 @@ export function crearOficina({ lienzo, marco, etiquetas, datos, quieta, oscura, 
     tubo(grupo, m.gris, 0.04, 0.04, 0.36, [-0.2, 0.26, -0.36]);
     const persona = new Group();
     poner(persona, new CapsuleGeometry(0.2, 0.28, 8, 20), suyo, 0, 0.82, 0);
-    for (const x of [-1, 1]) poner(persona, new CapsuleGeometry(0.06, 0.26, 6, 12), suyo, x * 0.23, 0.86, 0.14).rotation.x = -1.05;
+    const brazos = [-1, 1].map((x) => poner(persona, new CapsuleGeometry(0.06, 0.26, 6, 12), suyo, x * 0.23, 0.86, 0.14));
+    for (const brazo of brazos) brazo.rotation.x = -1.05;
+    // The legs and the magnifying glass show only when they get up.
+    const piernas = [-1, 1].map((x) => {
+      const pierna = new Group();
+      pierna.position.set(x * 0.1, 0.56, 0);
+      poner(pierna, new CapsuleGeometry(0.075, 0.32, 6, 12), m.oscuro, 0, -0.24, 0);
+      persona.add(pierna);
+      return pierna;
+    });
+    const lupa = new Group();
+    poner(lupa, new TorusGeometry(0.115, 0.026, 10, 24), m.oro, 0, 0, 0);
+    tubo(lupa, m.oscuro, 0.024, 0.024, 0.2, [0, -0.22, 0]);
+    lupa.position.set(0.3, 1.24, 0.3);
+    lupa.rotation.z = -0.4;
+    persona.add(lupa);
+    for (const pieza of [...piernas, lupa]) pieza.visible = false;
     const cabeza = new Group();
     cabeza.position.y = 1.31;
     poner(cabeza, new SphereGeometry(0.2, 26, 20), material(piel), 0, 0, 0);
@@ -141,21 +199,23 @@ export function crearOficina({ lienzo, marco, etiquetas, datos, quieta, oscura, 
     if (i % 2 === 0) poner(cabeza, new SphereGeometry(0.11, 16, 12), pelo, 0, 0.17, -0.15);
     for (const x of [-0.07, 0.07]) poner(cabeza, new SphereGeometry(0.021, 10, 8), m.oscuro, x, 0.005, 0.19);
     persona.add(cabeza);
-    persona.position.set(-0.2, 0, -0.34);
+    persona.position.set(SILLA[0], 0, SILLA[1]);
     grupo.add(persona);
     const luz = poner(grupo, new SphereGeometry(0.075, 18, 14), new MeshBasicMaterial({ color: C.gris }), 0.72, 1.0, 0.42);
     luz.castShadow = false;
     const cosas = new Group();
     grupo.add(cosas);
-    return { area, grupo, suelo, persona, cabeza, luz, cosas, lado, alto: 0, estado: "libre", punto: new Vector3() };
+    return { area, grupo, suelo, persona, cabeza, brazos, piernas, lupa, viaje: null, luz, cosas, lado, alto: 0, estado: "libre", punto: new Vector3() };
   });
   const mesa = (area) => mesas.find((x) => x.area === area);
 
   // Things on each desk that say what it does.
   const tabla = mesa("flujo");
-  const grafica = pintura(320, 200, (p, dias) => barras(p, dias, 22, 24, 276, 150));
-  caja(tabla.grupo, m.oscuro, [1.24, 0.8, 0.05], [0.2, 1.62, -1.02], 0.03);
-  poner(tabla.grupo, new PlaneGeometry(1.16, 0.72), grafica.mat, 0.2, 1.62, -0.99).castShadow = false;
+  const grafica = pintura(320, 200, (p, dias) => {
+    barras(p, dias, 22, 24, 276, 150);
+    flechas(p, 286, 14, 20);
+  });
+  pizarra(tabla.grupo, "dias", [1.16, 0.72], grafica, [0.2, 1.62, -1.02]);
   for (const x of [-0.3, 0.7]) caja(tabla.grupo, m.gris, [0.05, 1.25, 0.05], [x, 0.65, -1.03]);
   const hojaMes = pintura(160, 160, (p) => {
     p.fillStyle = MESAS.cuentas.color;
@@ -206,14 +266,14 @@ export function crearOficina({ lienzo, marco, etiquetas, datos, quieta, oscura, 
     p.fillText(d.monto.replace(/\.00$/, ""), 32, 232, 576);
     p.fillStyle = C.marca;
     p.fillRect(36, 274, 120, 14);
+    flechas(p, 574, 30, 34);
   });
-  caja(sala, m.oscuro, [1.94, 1.04, 0.05], [0.05, 1.42, -borde + 0.06], 0.03);
-  poner(sala, new PlaneGeometry(1.86, 0.96), tablero.mat, 0.05, 1.42, -borde + 0.092).castShadow = false;
-  const muro = pintura(560, 300, (p, dias) => barras(p, dias, 30, 30, 500, 240));
-  caja(sala, m.oscuro, [0.05, 0.92, 1.66], [-borde + 0.06, 1.42, 0.05], 0.03);
-  const plano = poner(sala, new PlaneGeometry(1.58, 0.84), muro.mat, -borde + 0.092, 1.42, 0.05);
-  plano.rotation.y = Math.PI / 2;
-  plano.castShadow = false;
+  pizarra(sala, "dinero", [1.86, 0.96], tablero, [0.05, 1.42, -borde + 0.06]);
+  const muro = pintura(560, 300, (p, dias) => {
+    barras(p, dias, 30, 30, 500, 240);
+    flechas(p, 506, 22, 32);
+  });
+  pizarra(sala, "dias", [1.58, 0.84], muro, [-borde + 0.06, 1.42, 0.05], Math.PI / 2);
   tubo(sala, m.blanco, 0.66, 0.66, 0.08, [0.42, 0.74, 0.42]);
   tubo(sala, m.gris, 0.08, 0.3, 0.6, [0.42, 0.42, 0.42]);
 
@@ -252,6 +312,91 @@ export function crearOficina({ lienzo, marco, etiquetas, datos, quieta, oscura, 
   oficina.add(sobre);
   let vuelo = null;
 
+  // The money of the next 30 days: it comes in through Payments to the safe, and goes out from the safe through Bills.
+  const v = (...lugar) => new Vector3(...lugar);
+  const caja3d = v(-0.54, 1.15, 3.0);
+  const RUTAS = {
+    entra: [[v(-4.5, 0.35, 4.5), v(-3.7, 2.3, 3.6), v(-2.2, 1.1, 2.4)], [v(-2.2, 1.1, 2.4), v(-1.3, 2.7, 2.8), caja3d]],
+    sale: [[caja3d, v(3.4, 4.3, 2.4), v(3.1, 1.1, -2.4)], [v(3.1, 1.1, -2.4), v(3.8, 2.3, -3.6), v(4.5, 0.35, -4.5)]],
+  };
+  const MONEDAS = 6;
+  const monedas = Object.entries(RUTAS).flatMap(([sentido, tramos]) => {
+    const curvas = tramos.map((puntos) => new QuadraticBezierCurve3(...puntos));
+    return Array.from({ length: MONEDAS }, (_, i) => {
+      const moneda = new Group();
+      tubo(moneda, m.oro, 0.13, 0.13, 0.045, [0, 0, 0]).rotation.x = Math.PI / 2;
+      tubo(moneda, m.marca, 0.075, 0.075, 0.052, [0, 0, 0]).rotation.x = Math.PI / 2;
+      for (const pieza of moneda.children) pieza.castShadow = false;
+      moneda.visible = false;
+      oficina.add(moneda);
+      return { moneda, sentido, curvas, i };
+    });
+  });
+  // More coins on the side with more money. None if nothing is expected.
+  const cuantas = { entra: 0, sale: 0 };
+  function moverMonedas(s) {
+    for (const { moneda, sentido, curvas, i } of monedas) {
+      moneda.visible = i < cuantas[sentido];
+      if (!moneda.visible) continue;
+      const avance = (s / 9 + i / cuantas[sentido]) % 1;
+      const tramo = Math.min(1, Math.floor(avance * 2));
+      const t = avance * 2 - tramo;
+      curvas[tramo].getPoint(t * t * (3 - 2 * t), moneda.position);
+      moneda.rotation.y = s * 2.6 + i;
+      moneda.scale.setScalar(Math.max(0.001, Math.min(1, avance * 9, (1 - avance) * 9)));
+    }
+  }
+
+  // A person gets up, walks to what they have to check, looks at it and goes back to the chair.
+  function levantar(x) {
+    if (quieta || x.viaje) return;
+    const puntos = [SILLA, ...PASEOS[x.area].puntos];
+    const tramos = puntos.slice(1).map(([a, b], i) => ({ de: puntos[i], a: [a, b], largo: Math.hypot(a - puntos[i][0], b - puntos[i][1]) }));
+    const ida = tramos.reduce((suma, tramo) => suma + tramo.largo, 0) / CAMINA;
+    x.viaje = { tramos, ida, desde: null, hasta: REVISA };
+  }
+  const hacia = (angulo, meta, cuanto) => angulo + Math.atan2(Math.sin(meta - angulo), Math.cos(meta - angulo)) * cuanto;
+  function mover(x, s, i) {
+    const { persona, viaje } = x;
+    const tecleando = x.estado === "trabajo" || trabajando(x.area);
+    if (!viaje) {
+      persona.rotation.y = hacia(persona.rotation.y, 0, 0.2);
+      x.cabeza.rotation.y = Math.sin(s * 0.6 + i * 2.1) * (tecleando ? 0.12 : 0.35);
+      x.cabeza.rotation.x = tecleando ? 0.12 + Math.sin(s * 5 + i) * 0.03 : 0;
+      persona.position.y = Math.sin(s * 1.7 + i) * 0.012;
+      x.brazos.forEach((brazo, k) => (brazo.rotation.x = -1.05 + (tecleando ? Math.sin(s * 15 + k * 2.4 + i) * 0.13 : 0)));
+      return;
+    }
+    viaje.desde ??= s;
+    const pasa = s - viaje.desde;
+    const { ida, tramos } = viaje;
+    // They keep looking until the answer arrives.
+    if (pasa > ida && trabajando(x.area)) viaje.hasta = Math.max(viaje.hasta, pasa - ida + 0.6);
+    const fin = ida + viaje.hasta;
+    if (pasa >= fin + ida) {
+      x.viaje = null;
+      persona.position.set(SILLA[0], 0, SILLA[1]);
+      for (const pieza of [...x.piernas, x.lupa]) pieza.visible = false;
+      return;
+    }
+    const vuelve = pasa > fin;
+    const mirando = pasa > ida && !vuelve;
+    let queda = (vuelve ? fin + ida - pasa : Math.min(pasa, ida)) * CAMINA;
+    const tramo = tramos.find((uno) => (queda <= uno.largo ? true : ((queda -= uno.largo), false))) ?? tramos.at(-1);
+    const parte = Math.min(1, queda / tramo.largo);
+    const [dx, dz] = [tramo.a[0] - tramo.de[0], tramo.a[1] - tramo.de[1]];
+    persona.position.set(tramo.de[0] + dx * parte, mirando ? 0 : Math.abs(Math.sin(s * 9)) * 0.03, tramo.de[1] + dz * parte);
+    persona.rotation.y = hacia(persona.rotation.y, mirando ? PASEOS[x.area].mira : Math.atan2(dx, dz) + (vuelve ? Math.PI : 0), 0.3);
+    x.lupa.visible = mirando;
+    x.lupa.position.x = 0.12 + Math.sin(s * 2.6) * 0.18;
+    x.cabeza.rotation.set(mirando ? -0.12 : 0, mirando ? Math.sin(s * 2.6) * 0.3 : 0, 0);
+    x.piernas.forEach((pierna, k) => {
+      pierna.visible = true;
+      pierna.rotation.x = mirando ? 0 : Math.sin(s * 9 + k * Math.PI) * 0.6;
+    });
+    x.brazos.forEach((brazo, k) => (brazo.rotation.x = mirando ? -1.5 : -0.5 + Math.sin(s * 9 + k * Math.PI) * 0.4));
+  }
+
   const LUZ = { espera: C.rojo, atencion: C.oro, trabajo: "#2fae72", libre: "#b5b5b5" };
   function vaciar(grupo) {
     for (const pieza of grupo.children) pieza.geometry.dispose();
@@ -259,7 +404,11 @@ export function crearOficina({ lienzo, marco, etiquetas, datos, quieta, oscura, 
   }
   let elegida = null;
   function actualizar(d, primera = false) {
+    const abre = !primera && d.elegida && d.elegida !== elegida;
     elegida = d.elegida;
+    if (abre) levantar(mesa(elegida));
+    const mayor = Math.max(d.entra, d.sale, 1);
+    for (const sentido of ["entra", "sale"]) cuantas[sentido] = d[sentido] > 0 && !quieta ? Math.max(1, Math.round((d[sentido] / mayor) * MONEDAS)) : 0;
     for (const x of mesas) {
       const { estado, paraTi } = d.areas.find((a) => a.area === x.area);
       x.estado = estado;
@@ -312,6 +461,28 @@ export function crearOficina({ lienzo, marco, etiquetas, datos, quieta, oscura, 
       y = Math.max(8, Math.min(alto - h - 4, y));
       etiqueta.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
     }
+    // The money that comes in and goes out, over the left and right corners of the floor.
+    for (const corriente of corrientes()) {
+      const entra = corriente.dataset.sentido === "entra";
+      enPantalla.set(entra ? -4.3 : 4.3, 0, entra ? 4.3 : -4.3).project(camara);
+      const x = ((enPantalla.x + 1) / 2) * ancho - corriente.offsetWidth / 2;
+      const y = ((1 - enPantalla.y) / 2) * alto - corriente.offsetHeight - (ancho > 640 ? 14 : 2);
+      corriente.style.transform = `translate(${Math.round(Math.max(4, Math.min(ancho - corriente.offsetWidth - 4, x)))}px, ${Math.round(Math.min(alto - corriente.offsetHeight - 4, y))}px)`;
+    }
+  }
+
+  // Who is working on the person's question: one desk, or all of them if it is for Nora.
+  let encargo = null;
+  const trabajando = (area) => pensando && (encargo === area || encargo === "nora");
+  // Now and then, someone with something pending gets up to check it. Nobody pretends if all is up to date.
+  let turno = 0;
+  let siguiente = null;
+  function rondar(s) {
+    siguiente ??= s + 2.5;
+    if (s < siguiente || mesas.some((x) => x.viaje)) return;
+    siguiente = s + CADA;
+    const pendientes = mesas.filter((x) => x.estado !== "libre");
+    if (pendientes.length) levantar(pendientes[turno++ % pendientes.length]);
   }
 
   let pensando = false;
@@ -326,17 +497,17 @@ export function crearOficina({ lienzo, marco, etiquetas, datos, quieta, oscura, 
       x.grupo.position.y = x.alto * 0.22;
       const pulso = x.estado === "espera" && !quieta ? 0.1 + Math.sin(s * 2.4) * 0.06 : 0;
       x.suelo.emissiveIntensity = Math.max(pulso, x.alto * 0.45);
-      if (quieta) continue;
-      x.cabeza.rotation.y = Math.sin(s * 0.6 + i * 2.1) * 0.35;
-      x.cabeza.rotation.x = x.estado === "trabajo" ? 0.12 + Math.sin(s * 5 + i) * 0.03 : 0;
-      x.persona.position.y = Math.sin(s * 1.7 + i) * 0.012;
+      if (!quieta) mover(x, s, i);
     }
+    for (const grupo of pizarras) grupo.scale.setScalar(grupo.scale.x + ((grupo === apuntada ? 1.12 : 1) - grupo.scale.x) * (quieta ? 1 : 0.25));
     for (const punto of ideas) {
       punto.visible = pensando;
       const a = (quieta ? 0 : s * 2.6) + (punto.userData.i * Math.PI * 2) / 3;
       punto.position.set(-0.32 + Math.cos(a) * 0.36, 2.12, -0.3 + Math.sin(a) * 0.36);
     }
     if (!quieta) {
+      rondar(s);
+      moverMonedas(s);
       nora.rotation.y = 0.75 + Math.sin(s * 0.5) * 0.35;
       cabezaNora.rotation.z = Math.sin(s * (pensando ? 3 : 0.9)) * 0.06;
       antena.scale.setScalar(pensando ? 1.15 + Math.sin(s * 8) * 0.25 : 1);
@@ -367,19 +538,36 @@ export function crearOficina({ lienzo, marco, etiquetas, datos, quieta, oscura, 
 
   const rayo = new Raycaster();
   const donde = new Vector2();
-  function areaEn(evento) {
+  let apuntada = null;
+  function piezaEn(evento) {
     const orilla = lienzo.getBoundingClientRect();
     donde.set(((evento.clientX - orilla.left) / orilla.width) * 2 - 1, 1 - ((evento.clientY - orilla.top) / orilla.height) * 2);
     rayo.setFromCamera(donde, camara);
     let pieza = rayo.intersectObjects([...mesas.map((x) => x.grupo), sala], true)[0]?.object;
-    while (pieza && !pieza.userData.area) pieza = pieza.parent;
-    return pieza?.userData.area;
+    while (pieza && !pieza.userData.area && !pieza.userData.pizarra) pieza = pieza.parent;
+    return pieza;
   }
-  lienzo.addEventListener("pointermove", (evento) => {
-    if (evento.pointerType === "mouse") lienzo.style.cursor = areaEn(evento) ? "pointer" : "";
-  });
+  // Where a board is on the screen, so the page can open it from there.
+  function orillaDe(grupo) {
+    const { w, h } = grupo.userData.pizarra;
+    const marcoLienzo = lienzo.getBoundingClientRect();
+    const esquinas = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => grupo.localToWorld(new Vector3((a * w) / 2, (b * h) / 2, 0)).project(camara));
+    const xs = esquinas.map((e) => marcoLienzo.left + ((e.x + 1) / 2) * marcoLienzo.width);
+    const ys = esquinas.map((e) => marcoLienzo.top + ((1 - e.y) / 2) * marcoLienzo.height);
+    return { left: Math.min(...xs), top: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
+  }
+  function apuntar(pieza) {
+    const antes = apuntada;
+    apuntada = pieza?.userData.pizarra ? pieza : null;
+    lienzo.style.cursor = apuntada ? "zoom-in" : pieza ? "pointer" : "";
+    if (antes !== apuntada) refrescar();
+  }
+  lienzo.addEventListener("pointermove", (evento) => evento.pointerType === "mouse" && apuntar(piezaEn(evento)));
+  lienzo.addEventListener("pointerleave", () => apuntar(null));
   lienzo.addEventListener("click", (evento) => {
-    const area = areaEn(evento);
+    const pieza = piezaEn(evento);
+    if (pieza?.userData.pizarra) return alAbrir(pieza.userData.pizarra.vista, orillaDe(pieza));
+    const area = pieza?.userData.area;
     if (area === "nora") document.querySelector(".caja textarea").focus();
     else if (area) alElegir(area);
   });
@@ -421,8 +609,13 @@ export function crearOficina({ lienzo, marco, etiquetas, datos, quieta, oscura, 
   return {
     actualizar,
     etiquetar,
-    pensar(si) {
+    // "area" is the desk that has to answer, or Nora, who asks everyone.
+    pensar(si, area = "nora") {
       pensando = si;
+      if (si) {
+        encargo = area;
+        for (const x of mesas) if (trabajando(x.area)) levantar(x);
+      }
       refrescar();
     },
   };

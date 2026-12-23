@@ -1,6 +1,6 @@
 {
   "name": "depto-facturas",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "description": "Private finance office for ChatGPT Sites, in Spanish and English.",
   "license": "MIT",

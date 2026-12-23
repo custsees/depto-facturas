@@ -122,7 +122,8 @@ for (const grupo of todos("[data-lineas]")) {
 }
 
 // The amount of each day, with a mouse, a finger or the arrow keys.
-for (const plano of todos("[data-grafica]")) {
+function prepararGrafica(plano) {
+  if (plano.querySelector(".guia")) return;
   const dias = JSON.parse(plano.dataset.grafica);
   const guia = Object.assign(document.createElement("i"), { className: "guia", hidden: true });
   const globo = Object.assign(document.createElement("span"), { className: "globo num", hidden: true });
@@ -155,11 +156,12 @@ for (const plano of todos("[data-grafica]")) {
     }
   });
 }
+todos("[data-grafica]").forEach(prepararGrafica);
 
 // The office changes in place: asking, approving or opening a desk brings the new page and swaps its parts.
 // Without this, every form and link still works as a normal page.
 for (const edificio of todos("[data-oficina]")) {
-  const PARTES = ["cifra", "areas", "charla", "lado"];
+  const PARTES = ["cifra", "areas", "corrientes", "charla", "lado", "pizarra"];
   const quieta = matchMedia("(prefers-reduced-motion: reduce)").matches;
   // On a phone the answer or the desk can be off screen.
   const angosta = matchMedia("(max-width: 64rem)");
@@ -217,10 +219,29 @@ for (const edificio of todos("[data-oficina]")) {
     const enlace = evento.target.closest("a[data-suave]");
     if (!enlace || evento.metaKey || evento.ctrlKey || evento.shiftKey) return;
     evento.preventDefault();
-    const aLado = enlace.closest("#areas, #cifra");
+    const aLado = enlace.closest("#areas, #cifra, #pizarra");
     hacer(enlace.getAttribute("href")).then(() => aLado && acercar("lado"));
   });
+  // The money of every area, big. It grows out of the board or the button that opened it.
+  function abrirPizarra(vista, desde) {
+    const pizarra = document.getElementById("pizarra");
+    if (pizarra.open) return;
+    pizarra.dataset.vista = vista;
+    pizarra.showModal();
+    pizarra.scrollTop = 0;
+    if (quieta) return;
+    const { left, top, width, height } = pizarra.getBoundingClientRect();
+    const [dx, dy] = [desde.left + desde.width / 2 - (left + width / 2), desde.top + desde.height / 2 - (top + height / 2)];
+    pizarra.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${desde.width / width}, ${desde.height / height})`, opacity: 0.4 }, { transform: "none", opacity: 1 }], { duration: 380, easing: "cubic-bezier(.2,.8,.2,1)" });
+  }
+  edificio.addEventListener("click", (evento) => {
+    const boton = evento.target.closest("button[data-pizarra]");
+    if (boton) abrirPizarra(boton.dataset.pizarra, boton.getBoundingClientRect());
+    // A click outside the open board closes it.
+    if (evento.target.id === "pizarra") evento.target.close();
+  });
   edificio.addEventListener("submit", (evento) => {
+    if (evento.target.method === "dialog") return;
     evento.preventDefault();
     const forma = evento.target;
     const datos = new URLSearchParams(new FormData(forma));
@@ -228,7 +249,7 @@ for (const edificio of todos("[data-oficina]")) {
     const pregunta = /^\/(preguntar|tarea\/repetir)$/.test(forma.getAttribute("action"));
     if (pregunta) {
       mostrarEspera(forma.querySelector("textarea")?.value ?? (datos.has("rapida") ? forma.textContent : ""));
-      escena?.pensar(true);
+      escena?.pensar(true, evento.submitter?.dataset.area ?? datos.get("area") ?? "nora");
     }
     hacer(forma.getAttribute("action"), { method: "POST", body: datos }).then(() => pregunta && acercar("charla"));
   });
@@ -266,6 +287,8 @@ for (const edificio of todos("[data-oficina]")) {
       evento.preventDefault();
       if (campo.value.trim()) campo.form.requestSubmit();
     });
+    for (const boton of todos("button[data-pizarra]", edificio)) boton.hidden = false;
+    todos("[data-grafica]", edificio).forEach(prepararGrafica);
     alFinal();
     escena?.etiquetar();
   }
@@ -282,9 +305,11 @@ for (const edificio of todos("[data-oficina]")) {
         lienzo,
         marco: edificio.querySelector(".escena"),
         etiquetas: () => todos("#areas > li", edificio),
+        corrientes: () => todos("#corrientes > button", edificio),
         datos: JSON.parse(edificio.dataset.oficina),
         quieta,
         oscura: (document.documentElement.dataset.tema ?? (matchMedia("(prefers-color-scheme: dark)").matches && "oscuro")) === "oscuro",
+        alAbrir: abrirPizarra,
         alElegir: (area) => edificio.querySelector(`#areas [data-area="${area}"] a`).click(),
       });
     })

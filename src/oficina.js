@@ -104,7 +104,7 @@ export async function mirarOficina(db, ownerId, negocio, hoy) {
     falta && { area: "flujo", texto: r.flujo(monto(-p.minimo.saldo), dia(p.minimo.fecha)) },
   ].filter(Boolean);
 
-  return { areas, dias: p.dias, pendientes, ronda, tareas, trabajos, debe: suma(abiertas), vencido: suma(vencidas), vencidas: vencidas.length };
+  return { areas, p, pendientes, ronda, tareas, trabajos, debe: suma(abiertas), vencido: suma(vencidas), vencidas: vencidas.length };
 }
 
 // The same look in words, for the assistants.

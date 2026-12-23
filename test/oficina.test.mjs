@@ -205,3 +205,24 @@ test("with nothing pending, the day says so", async () => {
   assert.match((await s.ver()).texto, /Hoy no tienes nada urgente/);
   assert.equal((await s.pedir({ rapida: "hoy" })).tarea.respuesta, "Hoy no tienes nada urgente.");
 });
+
+test("the screen that opens holds every area's numbers, and money moves only when there is money", async () => {
+  await empezar();
+  assert.doesNotMatch((await s.ver()).texto, /data-sentido=/);
+  await s.enviar("/facturas/nueva", factura());
+  await s.enviar("/factura/aprobar", { factura: 1, version: 1 });
+  const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: NEGOCIO.zona }).format(new Date());
+  await s.enviar("/cuenta/agregar", { nombre: "Renta", importe: "1500", vence: hoy, repite: "no", clave: "c1" });
+  const { texto } = await s.ver();
+  assert.match(texto, /data-sentido="sale"[^>]*aria-label="−\$1,500\.00 sale en 30 días"/);
+  const abierta = texto.split('id="pizarra"')[1].split("</dialog>")[0];
+  for (const area of ["facturas", "cobros", "pagos", "cuentas", "flujo"]) {
+    const numeros = (html) => [...html.matchAll(/<dd class="num[^"]*">([^<]+)<\/dd>/g)].map((x) => x[1]);
+    const tarjeta = numeros(abierta.split(`href="/?area=${area}"`)[1].split("</li>")[0]);
+    const ficha = numeros((await s.ver(`/?area=${area}`)).texto.split('id="lado"')[1].split("<dialog")[0]);
+    assert.ok(tarjeta.length > 1);
+    assert.deepEqual(tarjeta, ficha, area);
+  }
+  await s.enviar("/idioma", { idioma: "en", ruta: "/" });
+  assert.match((await s.ver()).texto, /Your office's money|Your office&#39;s money/);
+});

@@ -1,5 +1,35 @@
 [
   {
+    "version": "0.7.0",
+    "fecha": "2026-12-23",
+    "tipo": "novedad",
+    "datos": "igual",
+    "es": {
+      "titulo": "Una oficina que se mueve, con pantallas que se abren",
+      "cambios": [
+        "Toca una pantalla de la oficina: se hace grande y te muestra los números de cada área.",
+        "Las monedas entran y salen según lo que tu negocio espera en los próximos 30 días.",
+        "Tu equipo se levanta a revisar cuando tiene algo pendiente, cuando le preguntas y cuando abres su área.",
+        "Desde la pantalla grande pasas a cualquier área con un toque.",
+        "Si tu computadora pide menos movimiento, la oficina se queda quieta."
+      ],
+      "antes": "Las pantallas eran solo un dibujo.",
+      "despues": "Se abren con los números de cada área."
+    },
+    "en": {
+      "titulo": "An office that moves, with screens that open",
+      "cambios": [
+        "Tap a screen in the office: it gets bigger and shows you the numbers for each area.",
+        "Coins come in and go out based on what your business expects in the next 30 days.",
+        "Your team gets up to check when something is pending, when you ask them and when you open their area.",
+        "From the big screen, one tap takes you to any area.",
+        "If your computer asks for less motion, the office stays still."
+      ],
+      "antes": "The screens were only a drawing.",
+      "despues": "They open with the numbers for each area."
+    }
+  },
+  {
     "version": "0.6.0",
     "fecha": "2026-12-23",
     "tipo": "novedad",

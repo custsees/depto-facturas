@@ -601,6 +601,10 @@ export const TEXTOS = {
     quitarEjemplos: "Quitar los ejemplos",
     noPoner: "Qué no guardar aquí",
     noPonerTexto: "No guardes números de tarjeta, datos de salud, números de Seguro Social ni información de niños.",
+    pizarra: {
+      titulo: "El dinero de tu oficina", abrir: "Ver cada área", areas: "Cada área", dias: "Tu dinero, día por día", verFlujo: "Ver qué entra y qué sale",
+      entra: "entra en 30 días", sale: "sale en 30 días", corto: { entra: "Entra", sale: "Sale" },
+    },
     trabajo: {
       titulo: "Quién hizo qué", preguntas: "Preguntas y tareas", ver: "Ver quién hizo qué", verDe: (quien) => `Ver el trabajo de ${quien}`,
       corto: "El trabajo de cada agente, con su gráfica, y todo lo que decidiste tú.",
@@ -1026,6 +1030,10 @@ export const TEXTOS = {
     quitarEjemplos: "Remove the examples",
     noPoner: "What not to keep here",
     noPonerTexto: "Don't store card numbers, health details, Social Security numbers or information about children.",
+    pizarra: {
+      titulo: "Your office's money", abrir: "See each area", areas: "Each area", dias: "Your money, day by day", verFlujo: "See what comes in and goes out",
+      entra: "coming in, 30 days", sale: "going out, 30 days", corto: { entra: "In", sale: "Out" },
+    },
     trabajo: {
       titulo: "Who did what", preguntas: "Questions and tasks", ver: "See who did what", verDe: (quien) => `See ${quien}'s work`,
       corto: "Each agent's work, with its chart, and everything you decided.",

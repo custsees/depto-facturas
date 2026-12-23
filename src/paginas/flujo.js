@@ -5,7 +5,7 @@ import { forma, h } from "./html.js";
 import { rotulo } from "./oficina.js";
 
 // One stepped line. It has no text inside, so it can stretch to any width without distorting letters.
-function grafica(p, idioma, t) {
+export function grafica(p, idioma, t) {
   const valores = [...p.dias.map((d) => d.saldo), 0];
   const alto = Math.max(...valores);
   const bajo = Math.min(...valores);
