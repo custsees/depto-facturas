@@ -6,8 +6,9 @@ import { listarEstimados } from "./datos/estimados.js";
 import { leerFactura, listarFacturas } from "./datos/facturas.js";
 import { listarCuentas, proyectar, saldoDeHoy } from "./datos/flujo.js";
 import { sumarMes } from "./datos/pagos.js";
+import { enBase64, leerBytes, tipoDeImagen } from "./datos/marca.js";
 import { guardarRecordatorio } from "./datos/recordatorios.js";
-import { crearTarea, leerTarea, leerTareas, terminarTarea } from "./datos/tareas.js";
+import { crearTarea, leerTarea, leerTareas, revisarLimite, tareaDeClave, terminarTarea } from "./datos/tareas.js";
 import { dinero, hoyEn, sumarDias } from "./dinero.js";
 import { HERRAMIENTAS, REGLAS, ejecutar } from "./herramientas.js";
 import { AREAS, mirarOficina } from "./oficina.js";
@@ -21,7 +22,11 @@ export const RAPIDAS = {
 export const EN_INICIO = ["hoy", "quien_debe", "alcanza"];
 
 const RESPUESTAS = "https://api.openai.com/v1/responses";
+const ESCUCHAR = "https://api.openai.com/v1/audio/transcriptions";
 const MODELO = "gpt-6.1-terra";
+const MODELO_VOZ = "gpt-transcribe";
+export const MAX_FOTO = 4_000_000;
+export const MAX_VOZ = 4_000_000;
 const VUELTAS = 8;
 const PLAZO = 90_000;
 
@@ -81,13 +86,15 @@ const PARA_OPENAI = HERRAMIENTAS.filter((h) => !h.soloChat).map((h) => ({
 const POR_ESTADO = { 400: "ia_modelo", 401: "ia_clave", 403: "ia_clave", 404: "ia_modelo" };
 const SIN_DINERO = /quota|spend_limit|usage_limit|billing|credit/;
 
-async function llamarOpenAI(env, cuerpo, limite) {
+// "cuerpo" is an object, or a form when it carries a voice note.
+async function llamarOpenAI(env, cuerpo, limite, donde = RESPUESTAS) {
+  const conArchivo = cuerpo instanceof FormData;
   let r;
   try {
-    r = await fetch(RESPUESTAS, {
+    r = await fetch(donde, {
       method: "POST",
-      headers: { authorization: `Bearer ${claveDe(env)}`, "content-type": "application/json" },
-      body: JSON.stringify(cuerpo),
+      headers: { authorization: `Bearer ${claveDe(env)}`, ...(!conArchivo && { "content-type": "application/json" }) },
+      body: conArchivo ? cuerpo : JSON.stringify(cuerpo),
       signal: AbortSignal.timeout(Math.max(1000, limite - Date.now())),
     });
     const datos = await r.json();
@@ -101,11 +108,39 @@ async function llamarOpenAI(env, cuerpo, limite) {
   throw new Aviso(POR_ESTADO[r?.status] ?? "ia_ocupada");
 }
 
+// What each browser records, told apart by its first bytes. OpenAI reads the kind from the file's name.
+const letras = (b, desde, hasta) => String.fromCharCode(...b.slice(desde, hasta));
+const SONIDOS = {
+  webm: (b) => [0x1a, 0x45, 0xdf, 0xa3].every((x, i) => b[i] === x), mp4: (b) => letras(b, 4, 8) === "ftyp", ogg: (b) => letras(b, 0, 4) === "OggS",
+  wav: (b) => letras(b, 0, 4) === "RIFF" && letras(b, 8, 12) === "WAVE", mp3: (b) => letras(b, 0, 3) === "ID3" || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0),
+};
+
+async function escuchar(env, archivo) {
+  const bytes = await leerBytes(archivo);
+  const tipo = Object.keys(SONIDOS).find((x) => bytes.length > 12 && SONIDOS[x](bytes));
+  if (!tipo || bytes.length > MAX_VOZ) throw new Aviso("voz_invalida");
+  const cuerpo = new FormData();
+  cuerpo.set("file", new File([bytes], `voz.${tipo}`, { type: `audio/${tipo}` }));
+  cuerpo.set("model", MODELO_VOZ);
+  cuerpo.set("prompt", "La dueña o el dueño de un negocio pequeño pide algo sobre facturas, estimados, clientes, pagos y cuentas, con montos en dólares.");
+  for (const idioma of ["es", "en"]) cuerpo.append("languages[]", idioma);
+  const { text } = await llamarOpenAI(env, cuerpo, Date.now() + 45_000, ESCUCHAR);
+  if (!text?.trim()) throw new Aviso("voz_vacia");
+  return text.trim().slice(0, 3000);
+}
+
+async function mirar(archivo) {
+  const bytes = await leerBytes(archivo);
+  const tipo = tipoDeImagen(bytes);
+  if (!tipo || bytes.length > MAX_FOTO) throw new Aviso("foto_invalida");
+  return `data:${tipo};base64,${enBase64(bytes)}`;
+}
+
 // OpenAI picks a tool, the site runs it with its own limits, and the result goes back until there is an answer.
-async function pensar(env, db, ownerId, negocio, area, texto) {
+async function pensar(env, db, ownerId, negocio, area, texto, foto) {
   const recientes = (await leerTareas(db, ownerId, 7)).filter((x) => x.estado === "lista" && Date.now() - Date.parse(x.creado) < 86_400_000);
   const input = recientes.reverse().flatMap((x) => [{ role: "user", content: x.texto }, { role: "assistant", content: x.respuesta }]);
-  input.push({ role: "user", content: texto });
+  input.push({ role: "user", content: foto ? [{ type: "input_text", text: texto }, { type: "input_image", image_url: foto }] : texto });
   const limite = Date.now() + PLAZO;
   const guardados = new Map();
   let falta = "";
@@ -157,18 +192,30 @@ async function pensar(env, db, ownerId, negocio, area, texto) {
 const igual = (texto) => texto.normalize("NFD").replace(/[^\p{L}\p{N} ]/gu, "").trim().toLowerCase();
 
 // Returns the id of the task, already finished unless it waits for ChatGPT.
-export async function preguntar(env, db, ownerId, negocio, { texto = "", cual = "", area = "nora", clave = null }) {
+// A voice note becomes the question. A photo goes with it. Neither is kept.
+export async function preguntar(env, db, ownerId, negocio, { texto = "", cual = "", area = "nora", clave = null, foto = null, voz = null }) {
   const t = TEXTOS[negocio.idioma];
-  const elegida = Object.hasOwn(RAPIDAS, cual) ? cual : Object.keys(RAPIDAS).find((r) => igual(t.rapidas[r].pide) === igual(texto));
+  const medio = foto ? "foto" : voz ? "voz" : "";
+  let imagen = null;
+  if (medio) {
+    if (!claveDe(env)) throw new Aviso("medio_sin_clave");
+    const anterior = clave && (await tareaDeClave(db, ownerId, clave));
+    if (anterior) return anterior;
+    await revisarLimite(db, ownerId);
+    if (foto) imagen = await mirar(foto);
+    if (voz) texto = await escuchar(env, voz);
+    else if (!texto) texto = t.decir.textoFoto;
+  }
+  const elegida = imagen ? undefined : Object.hasOwn(RAPIDAS, cual) ? cual : Object.keys(RAPIDAS).find((r) => igual(t.rapidas[r].pide) === igual(texto));
   const via = elegida ? "sitio" : claveDe(env) ? "openai" : "chatgpt";
   const mesa = elegida ? RAPIDAS[elegida] : AREAS.includes(area) ? area : "nora";
   const { id, nueva } = await crearTarea(db, ownerId, {
-    area: mesa, texto: elegida ? t.rapidas[elegida].pide : texto, estado: via === "chatgpt" ? "espera" : "trabajando", via, clave, ejemplo: negocio.es_ejemplo,
+    area: mesa, texto: elegida ? t.rapidas[elegida].pide : texto, estado: via === "chatgpt" ? "espera" : "trabajando", via, medio, clave, ejemplo: negocio.es_ejemplo,
   });
   if (!nueva || via === "chatgpt") return id;
   let fin;
   try {
-    fin = elegida ? await rapida(elegida, db, ownerId, negocio) : await pensar(env, db, ownerId, negocio, mesa, (await leerTarea(db, ownerId, id)).texto);
+    fin = elegida ? await rapida(elegida, db, ownerId, negocio) : await pensar(env, db, ownerId, negocio, mesa, (await leerTarea(db, ownerId, id)).texto, imagen);
   } catch (error) {
     if (!(error instanceof Aviso)) console.error("Error en la tarea", error?.message);
     fin = { problema: error instanceof Aviso ? error.codigo : "error" };

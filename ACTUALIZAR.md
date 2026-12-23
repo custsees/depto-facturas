@@ -62,6 +62,7 @@ Si aparece **FALTA DECIDIR**, pregunta por cada archivo, sin hablar de archivos 
 1. Resume en tres líneas qué va a cambiar y pregunta: **¿Publico la versión nueva?** Espera un sí.
 2. Publica en el **mismo** sitio, con el mismo `project_id`, el mismo acceso y los mismos secretos.
 3. Pide a la persona que abra su oficina. Lo que le deben tiene que ser igual que en el paso 2, y **Mi negocio** tiene que mostrar la versión nueva.
+4. Si usa su oficina desde ChatGPT, pídele que abra un chat nuevo y escriba `@Oficina de finanzas ¿Qué versión tengo?`. Si responde con la versión nueva, el chat ya ve las herramientas nuevas. Si no, que abra los detalles del plugin, actualice su lista de herramientas si ve esa opción, y pruebe en otro chat nuevo.
 
 ## Si algo sale mal
 

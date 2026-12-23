@@ -27,7 +27,9 @@ test("the version is the same everywhere, and its news is in both languages", ()
   const novedades = leerJson("novedades.json");
   assert.deepEqual([leerJson("package.json").version, novedades[0].version], [VERSION, VERSION]);
   assert.deepEqual(leerPublicadas(novedades), novedades);
-  for (const x of novedades) for (const idioma of ["es", "en"]) assert.ok(x[idioma].titulo && x[idioma].cambios.length, x.version);
+  for (const x of novedades) for (const idioma of ["es", "en"]) assert.ok(x[idioma].titulo && x[idioma].cambios.length && x[idioma].funciones.length, x.version);
+  // Offices already installed refuse a longer file.
+  assert.ok(readFileSync("novedades.json").length < 150_000);
 });
 
 test("the tables only grow: nothing is deleted, renamed or rewritten", () => {
@@ -41,6 +43,7 @@ const comoAntes = (filas, antes) => filas.map((fila, i) => Object.fromEntries(Ob
 const PUBLICADAS = {
   "0.1.0": ["0000_inicio"], "0.2.0": ["0000_inicio", "0001_tareas"], "0.3.0": ["0000_inicio", "0001_tareas", "0002_actualizaciones", "0003_preferencias"],
   "0.7.0": ["0000_inicio", "0001_tareas", "0002_actualizaciones", "0003_preferencias", "0004_avisos_chat"],
+  "0.8.0": ["0000_inicio", "0001_tareas", "0002_actualizaciones", "0003_preferencias", "0004_avisos_chat", "0005_estimados"],
 };
 for (const [version, tablas] of Object.entries(PUBLICADAS)) {
   test(`an office on ${version} updates with every record in place`, async () => {
@@ -111,7 +114,7 @@ test("the office checks once a day, sends nothing about the business, and instal
   assert.deepEqual([opciones.method, opciones.body, Object.keys(opciones.headers)], [undefined, undefined, ["accept"]]);
   const { texto } = await s.ver("/actualizar");
   assert.match(texto, /Trae 9\.1\.0[\s\S]*Trae 9\.0\.0[\s\S]*sigue ACTUALIZAR\.md[^<]*9\.1\.0/);
-  assert.doesNotMatch(texto, new RegExp(`Trae ${VERSION}`));
+  assert.ok(texto.indexOf("Trae 9.0.0") < texto.indexOf("Lo que ya tienes") && texto.indexOf("Lo que ya tienes") < texto.indexOf(`Trae ${VERSION}`));
 });
 
 test("the owner can leave it for later, skip it, or turn the notices off", async () => {

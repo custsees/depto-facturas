@@ -12,6 +12,8 @@ const MAX_ARCHIVO = 200_000;
 const MAX_FOTO = 150_000;
 export const TIPOS = ["novedad", "arreglo", "importante"];
 
+// A feature's address is always inside this site.
+const PROPIA = /^\/(?![/\\])[\w/?=&-]*(#\w+)?$/;
 const ES_VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/;
 export function comparar(a, b) {
   const [x, y] = [a, b].map((v) => v.split(".").map(Number));
@@ -24,7 +26,11 @@ export function leerPublicadas(lista) {
   const corto = (valor, maximo) => String(valor ?? "").replace(/\s+/g, " ").trim().slice(0, maximo);
   // "antes" and "despues" say what each picture shows. A version without pictures has neither.
   const pies = (x) => Object.fromEntries(CUALES.filter((cual) => x?.[cual]).map((cual) => [cual, corto(x[cual], 160)]));
-  const textos = (x) => ({ titulo: corto(x?.titulo, 120), cambios: (Array.isArray(x?.cambios) ? x.cambios : []).slice(0, 12).map((c) => corto(c, 300)), ...pies(x) });
+  // What each version lets the owner do, how it improves the office and how to use it.
+  const funciones = (x) => Array.isArray(x?.funciones) && {
+    funciones: x.funciones.slice(0, 12).filter((f) => f?.nombre).map((f) => ({ nombre: corto(f.nombre, 80), mejora: corto(f.mejora, 200), uso: corto(f.uso, 200), ruta: PROPIA.test(f.ruta) ? f.ruta : "" })),
+  };
+  const textos = (x) => ({ titulo: corto(x?.titulo, 120), cambios: (Array.isArray(x?.cambios) ? x.cambios : []).slice(0, 12).map((c) => corto(c, 300)), ...pies(x), ...funciones(x) });
   return lista
     .filter((x) => ES_VERSION.test(x?.version) && /^\d{4}-\d{2}-\d{2}$/.test(x.fecha))
     .map((x) => ({ version: x.version, fecha: x.fecha, tipo: TIPOS.includes(x.tipo) ? x.tipo : "novedad", datos: x.datos === "agrega" ? "agrega" : "igual", es: textos(x.es), en: textos(x.en) }))
@@ -36,19 +42,43 @@ const guardar = (db, ownerId, columna, valor) =>
   db.prepare(`INSERT INTO actualizaciones (owner_id, ${columna}) VALUES (?1, ?2) ON CONFLICT (owner_id) DO UPDATE SET ${columna} = ?2`).bind(ownerId, valor);
 
 export async function leerActualizacion(db, ownerId, ahora = Date.now()) {
-  const fila = await db.prepare("SELECT * FROM actualizaciones WHERE owner_id = ?").bind(ownerId).first();
+  const [{ results: [fila] }, { results: registro }] = await db.batch([
+    db.prepare("SELECT * FROM actualizaciones WHERE owner_id = ?").bind(ownerId),
+    db.prepare("SELECT version, instalada, saltada FROM versiones WHERE owner_id = ?").bind(ownerId),
+  ]);
   const publicadas = leerPublicadas(JSON.parse(fila?.publicadas ?? "[]"));
   const nuevas = publicadas.filter((x) => comparar(x.version, VERSION) > 0);
+  const instalada = publicadas.find((x) => x.version === VERSION) ?? null;
   const ultima = nuevas[0]?.version ?? null;
   const avisar = fila?.avisar !== 0;
-  const saltada = Boolean(ultima && fila.saltada && comparar(ultima, fila.saltada) <= 0);
+  const seSalto = (version) => Boolean(fila?.saltada && comparar(version, fila.saltada) <= 0);
+  const saltada = Boolean(ultima && seSalto(ultima));
   const despues = Boolean(ultima && !saltada && fila.despues && Date.parse(fila.despues) > ahora);
+  // Every version, with what this office did with it. An older one has no date if it arrived inside a later one.
+  const historia = publicadas.map((x) => {
+    const suya = registro.find((r) => r.version === x.version);
+    const tiene = comparar(x.version, VERSION) <= 0;
+    return {
+      ...x, tiene, desde: (tiene && suya?.instalada) || "", saltadaEl: suya?.saltada || "",
+      estado: tiene ? "instalada" : seSalto(x.version) ? "saltada" : despues ? "despues" : "nueva",
+    };
+  });
   return {
-    actual: VERSION, instalada: publicadas.find((x) => x.version === VERSION) ?? null, nuevas, ultima, avisar, saltada, despues, revisado: fila?.revisado ?? "",
+    actual: VERSION, instalada, nuevas, ultima, avisar, saltada, despues, historia, revisado: fila?.revisado ?? "",
     mostrar: Boolean(ultima && avisar && !saltada && !despues),
     toca: avisar && !(Date.parse(fila?.revisado ?? "") > ahora - DIA),
+    // The list saved by an earlier version doesn't say what each feature does.
+    incompleta: !instalada?.es.funciones,
+    anotada: registro.some((r) => r.version === VERSION && r.instalada),
   };
 }
+
+// The first day the office ran on this version.
+export const anotarVersion = (db, ownerId, ahora = Date.now()) =>
+  db
+    .prepare("INSERT INTO versiones (owner_id, version, instalada) VALUES (?1, ?2, ?3) ON CONFLICT (owner_id, version) DO UPDATE SET instalada = ?3 WHERE instalada = ''")
+    .bind(ownerId, VERSION, new Date(ahora).toISOString())
+    .run();
 
 export async function buscarActualizacion(db, ownerId) {
   // Written first, so a slow or failed answer is not asked for again on every visit.
@@ -84,9 +114,23 @@ export async function tocaContar(db, ownerId, ahora = Date.now()) {
 
 export async function decidirActualizacion(db, ownerId, que, version, ahora = Date.now()) {
   const limpiar = [guardar(db, ownerId, "saltada", ""), guardar(db, ownerId, "despues", "")];
-  if (que === "saltar" && ES_VERSION.test(version)) return db.batch([guardar(db, ownerId, "saltada", version)]);
+  if (que === "saltar" && ES_VERSION.test(version)) {
+    // Skipping one skips the ones before it, and the versions page remembers it even after they arrive.
+    const { nuevas } = await leerActualizacion(db, ownerId, ahora);
+    const anotar = nuevas.filter((x) => comparar(x.version, version) <= 0).map((x) =>
+      db
+        .prepare("INSERT INTO versiones (owner_id, version, saltada) VALUES (?1, ?2, ?3) ON CONFLICT (owner_id, version) DO UPDATE SET saltada = ?3")
+        .bind(ownerId, x.version, new Date(ahora).toISOString()),
+    );
+    return db.batch([guardar(db, ownerId, "saltada", version), ...anotar]);
+  }
   if (que === "despues") return db.batch([guardar(db, ownerId, "despues", new Date(ahora + 7 * DIA).toISOString())]);
-  if (que === "avisar") return db.batch([...limpiar, guardar(db, ownerId, "avisar", 1)]);
+  if (que === "avisar") {
+    // Changing their mind about a version they don't have yet means it was never skipped.
+    const olvidar = db.prepare("UPDATE versiones SET saltada = '' WHERE owner_id = ? AND instalada = '' AND version IN (SELECT value FROM json_each(?))");
+    const { nuevas } = await leerActualizacion(db, ownerId, ahora);
+    return db.batch([...limpiar, guardar(db, ownerId, "avisar", 1), olvidar.bind(ownerId, JSON.stringify(nuevas.map((x) => x.version)))]);
+  }
   if (que === "callar") return db.batch([guardar(db, ownerId, "avisar", 0)]);
   throw new Aviso("no_encontrado", 404);
 }

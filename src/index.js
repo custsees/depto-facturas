@@ -1,21 +1,24 @@
 import { claveDe, estadoDeClave } from "./clave.js";
-import { buscarActualizacion, decidirActualizacion, leerActualizacion, leerFoto } from "./datos/actualizaciones.js";
+import { anotarVersion, buscarActualizacion, decidirActualizacion, leerActualizacion, leerFoto } from "./datos/actualizaciones.js";
 import { Aviso } from "./datos/comun.js";
 import { MAX_COPIA, exportar, restaurar } from "./datos/copia.js";
 import { cargarEjemplos, quitarEjemplos } from "./datos/ejemplos.js";
 import { aprobarEstimado, crearEstimado, editarEstimado, facturarEstimado, leerEstimado, listarEstimados, moverEstimado, SE_EDITA } from "./datos/estimados.js";
 import { anularFactura, aprobarFactura, crearBorrador, descartarFactura, editarBorrador, leerFactura, listarClientes, listarFacturas } from "./datos/facturas.js";
 import { agregarCuenta, listarCuentas, pagarCuenta, proyectar, quitarCuenta, saldoDeHoy } from "./datos/flujo.js";
+import { guardarManana, leerManana } from "./datos/manana.js";
 import { MAX_LOGO, guardarLogo, leerLogo, quitarLogo } from "./datos/marca.js";
 import { PERMISOS, cambiarIdioma, cambiarPermiso, guardarEnlace, guardarNegocio, guardarSaldo, leerNegocio } from "./datos/negocio.js";
 import { confirmarPago, quitarPago, registrarPago } from "./datos/pagos.js";
 import { guardarDireccion, guardarTema, leerPreferencias } from "./datos/preferencias.js";
+import { aceptarPropuesta, leerPropuestas, rechazarPropuesta } from "./datos/propuestas.js";
 import { aprobarRecordatorio, guardarRecordatorio, marcarEnviado, rechazarRecordatorio } from "./datos/recordatorios.js";
 import { leerTarea, leerTareas, quitarTarea, ultimaDeOpenAI } from "./datos/tareas.js";
 import { EQUIPO, PERIODOS, leerTrabajo } from "./datos/trabajo.js";
 import { esZona, hoyEn } from "./dinero.js";
+import { comoVa, mensajeDeManana } from "./manana.js";
 import { responderMcp } from "./mcp.js";
-import { preguntar } from "./nora.js";
+import { MAX_FOTO, MAX_VOZ, preguntar } from "./nora.js";
 import { AREAS, mirarOficina } from "./oficina.js";
 import { paginaActualizar } from "./paginas/actualizar.js";
 import { paginaClave } from "./paginas/clave.js";
@@ -23,6 +26,7 @@ import { detalleEstimado, hojaEstimado, listaEstimados, sePuedeVer } from "./pag
 import { datosDe, detalle, enPdf, formulario, hojaFactura, impresa, lista } from "./paginas/facturas.js";
 import { flujo } from "./paginas/flujo.js";
 import { h } from "./paginas/html.js";
+import { paginaManana } from "./paginas/manana.js";
 import { marco } from "./paginas/marco.js";
 import { bienvenida, miNegocio } from "./paginas/negocio.js";
 import { oficina, paginaTareas } from "./paginas/oficina.js";
@@ -40,7 +44,7 @@ const CABECERAS = {
   "x-content-type-options": "nosniff",
 };
 const MAX_FORMULARIO = 100_000;
-const LIMITES = { "/restaurar": MAX_COPIA, "/marca/logo": MAX_LOGO + 10_000 };
+const LIMITES = { "/restaurar": MAX_COPIA, "/marca/logo": MAX_LOGO + 10_000, "/preguntar": MAX_FOTO + MAX_VOZ };
 
 const paginaHtml = (texto, status = 200) =>
   new Response(texto, { status, headers: { ...CABECERAS, "content-type": "text/html; charset=utf-8" } });
@@ -92,12 +96,13 @@ async function sinDetener(leer, que) {
   }
 }
 
-async function verOficina(url, db, ownerId, negocio, hoy, novedad) {
+async function verOficina(url, env, ownerId, negocio, hoy, novedad) {
+  const db = env.DB;
   const o = await mirarOficina(db, ownerId, negocio, hoy);
   const [pedida, area] = [idDe(url.searchParams.get("tarea")), url.searchParams.get("area")];
   const abierta = o.tareas.find((x) => x.tarea_id === pedida);
   return oficina({
-    idioma: negocio.idioma, o, novedad, clave: crypto.randomUUID(), tareas: explicadas(o.tareas, negocio),
+    idioma: negocio.idioma, o, novedad, conClave: Boolean(claveDe(env)), soloLee: negocio.permiso === "lectura", clave: crypto.randomUUID(), tareas: explicadas(o.tareas, negocio),
     area: AREAS.includes(area) ? area : null, abierta: abierta?.tarea_id,
     llega: abierta?.estado === "lista" && AREAS.includes(abierta.area) ? abierta.area : null,
   });
@@ -116,11 +121,12 @@ async function ver(url, env, ownerId, negocio, idioma, tema, ctx) {
 
   if (ruta === "/") {
     const novedad = await sinDetener(() => leerActualizacion(db, ownerId), "las versiones");
+    if (novedad && !novedad.anotada) await sinDetener(() => anotarVersion(db, ownerId), "la versión instalada");
     // Once a day and after answering, so the page never waits for it.
     if (novedad?.toca && ctx?.waitUntil) {
       ctx.waitUntil(buscarActualizacion(db, ownerId).catch((error) => console.warn("No se revisaron las versiones:", error?.message)));
     }
-    return paginaHtml(marco({ ...base, aqui: "inicio", titulo: t.departamento, llena: true, cuerpo: await verOficina(url, db, ownerId, negocio, hoy, novedad) }));
+    return paginaHtml(marco({ ...base, aqui: "inicio", titulo: t.departamento, llena: true, cuerpo: await verOficina(url, env, ownerId, negocio, hoy, novedad) }));
   }
   if (ruta === "/tareas") {
     const cuerpo = paginaTareas({ idioma, tareas: explicadas(await leerTareas(db, ownerId), negocio) });
@@ -151,7 +157,8 @@ async function ver(url, env, ownerId, negocio, idioma, tema, ctx) {
   if (ruta === "/flujo") {
     const cuentas = await listarCuentas(db, ownerId);
     const p = proyectar({ hoy, saldo: await saldoDeHoy(db, ownerId, negocio), facturas: await listarFacturas(db, ownerId, hoy), cuentas });
-    return paginaHtml(marco({ ...base, aqui: "flujo", titulo: t.flujo, cuerpo: flujo({ idioma, negocio, p, cuentas, hoy, clave: crypto.randomUUID() }) }));
+    const { length: propuestas } = await leerPropuestas(db, ownerId);
+    return paginaHtml(marco({ ...base, aqui: "flujo", titulo: t.flujo, cuerpo: flujo({ idioma, propuestas, negocio, p, cuentas, hoy, clave: crypto.randomUUID() }) }));
   }
   if (ruta === "/negocio") {
     const cuerpo = miNegocio({ idioma, negocio, clave: await estadoDeClave(env, db, ownerId), logo: await leerLogo(db, ownerId) });
@@ -163,7 +170,17 @@ async function ver(url, env, ownerId, negocio, idioma, tema, ctx) {
     return paginaHtml(marco({ ...base, aqui: "negocio", titulo: t.clave.titulo, cuerpo }));
   }
   if (ruta === "/actualizar") {
-    return paginaHtml(marco({ ...base, aqui: "negocio", titulo: t.version.seccion, cuerpo: paginaActualizar({ idioma, a: await leerActualizacion(db, ownerId) }) }));
+    let a = await leerActualizacion(db, ownerId);
+    if (!a.anotada) await anotarVersion(db, ownerId);
+    // Right after an update the saved list is the earlier version's. One try a minute, so a page without internet still opens fast.
+    if (a.incompleta && !(Date.parse(a.revisado) > Date.now() - 60_000)) await sinDetener(() => buscarActualizacion(db, ownerId), "las versiones");
+    a = await leerActualizacion(db, ownerId);
+    return paginaHtml(marco({ ...base, aqui: "negocio", titulo: t.version.seccion, cuerpo: paginaActualizar({ idioma, a, ver: url.searchParams.get("ver") }) }));
+  }
+  if (ruta === "/manana") {
+    const m = await leerManana(db, ownerId);
+    const cuerpo = paginaManana({ idioma, negocio, m, va: comoVa(m, negocio.zona), mensaje: await mensajeDeManana(db, ownerId, negocio) });
+    return paginaHtml(marco({ ...base, aqui: "inicio", titulo: t.manana.titulo, cuerpo }));
   }
   if (ruta === "/actualizar/foto") {
     const foto = await leerFoto(url.searchParams.get("version"), url.searchParams.get("cual"), idioma);
@@ -236,18 +253,28 @@ async function hacer(ruta, d, env, ownerId, negocio) {
   if (!negocio) throw new Aviso("falta_nombre", 409);
   const hoy = hoyEn(negocio.zona);
 
+  const archivo = (nombre) => {
+    const valor = d.get(nombre);
+    return valor && typeof valor !== "string" && valor.size ? valor : null;
+  };
+  // The person allows a higher level from where they need it, never a lower one than they have.
+  const permitir = async (nivel) => {
+    if (PERMISOS.indexOf(nivel) <= PERMISOS.indexOf(negocio.permiso)) return;
+    await cambiarPermiso(db, ownerId, negocio, nivel);
+    negocio.permiso = nivel;
+  };
+
   switch (ruta) {
     case "/preguntar": {
-      const id = await preguntar(env, db, ownerId, negocio, { texto: uno("texto"), cual: uno("rapida"), area: uno("area"), clave: uno("clave") || null });
+      await permitir(uno("permitir"));
+      const id = await preguntar(env, db, ownerId, negocio, {
+        texto: uno("texto"), cual: uno("rapida"), area: uno("area"), clave: uno("clave") || null, foto: archivo("foto"), voz: archivo("voz"),
+      });
       return [conAviso(volver("/"), "tarea", id)];
     }
     case "/tarea/repetir": {
       const anterior = await leerTarea(db, ownerId, id("tarea"));
-      // The person allows the level this task asked for, never a lower one than they have.
-      if (PERMISOS.indexOf(uno("permitir")) > PERMISOS.indexOf(negocio.permiso)) {
-        await cambiarPermiso(db, ownerId, negocio, uno("permitir"));
-        negocio.permiso = uno("permitir");
-      }
+      await permitir(uno("permitir"));
       const nueva = await preguntar(env, db, ownerId, negocio, { texto: anterior.texto, area: anterior.area });
       const destino = volver("/");
       return [destino.startsWith("/tareas") ? destino : conAviso(destino, "tarea", nueva)];
@@ -281,6 +308,9 @@ async function hacer(ruta, d, env, ownerId, negocio) {
     case "/actualizar/decidir":
       await decidirActualizacion(db, ownerId, uno("que"), uno("version"));
       return [volver("/actualizar"), "version_decidida"];
+    case "/manana/guardar":
+      await guardarManana(db, ownerId, { hora: uno("hora"), dias: uno("dias") });
+      return ["/manana", "manana"];
     case "/saldo":
       await guardarSaldo(db, ownerId, negocio, uno("saldo"));
       return ["/flujo", "saldo"];
@@ -349,6 +379,12 @@ async function hacer(ruta, d, env, ownerId, negocio) {
     case "/cuenta/agregar":
       await agregarCuenta(db, ownerId, objeto(), { clave: uno("clave") || null, ejemplo: negocio.es_ejemplo });
       return ["/flujo", "cuenta"];
+    case "/cuenta/aceptar":
+      await aceptarPropuesta(db, ownerId, id("propuesta"), { ...objeto(), pagada: d.has("pagada") }, hoy);
+      return [volver("/flujo"), "cuenta"];
+    case "/cuenta/rechazar":
+      await rechazarPropuesta(db, ownerId, id("propuesta"));
+      return [volver("/flujo"), "cuenta_rechazada"];
     case "/cuenta/pagada":
       await pagarCuenta(db, ownerId, id("cuenta"), uno("vence"), hoy);
       return ["/flujo", "cuenta_pagada"];
@@ -386,7 +422,7 @@ async function explicar(error, { url, d, env, db, ownerId, negocio, idioma, tema
     console.error("Error al explicar", otro?.message);
   }
   const [factura, estimado] = ["factura", "estimado"].map((n) => idDe(d?.get(n)));
-  const destino = factura ? `/factura/${factura}` : estimado ? `/estimado/${estimado}` : ruta.startsWith("/marca") ? "/negocio#marca" : ruta.startsWith("/cuenta") || ruta === "/saldo" ? "/flujo" : ruta.startsWith("/actualizar") ? "/actualizar" : ruta.startsWith("/clave") ? "/clave" : "/";
+  const destino = d?.has("propuesta") ? "/?area=cuentas" : factura ? `/factura/${factura}` : estimado ? `/estimado/${estimado}` : ruta.startsWith("/marca") ? "/negocio#marca" : ruta.startsWith("/cuenta") || ruta === "/saldo" ? "/flujo" : ruta.startsWith("/actualizar") ? "/actualizar" : ruta.startsWith("/clave") ? "/clave" : ruta.startsWith("/manana") ? "/manana" : "/";
   return mostrar(h`<p style="margin-top:1.5rem"><a class="boton" href="${destino}">${t.volver}</a></p>`);
 }
 

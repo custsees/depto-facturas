@@ -2,6 +2,8 @@
 import { Aviso, cambio, limpiar } from "./comun.js";
 
 export const MAX_TEXTO = 600;
+// Two minutes of talking are longer than what people type.
+const MAX_DICTADO = 3000;
 export const MAX_RESPUESTA = 3000;
 // The site refuses more than this many paid questions a day, besides the limit set at OpenAI.
 export const POR_DIA = 60;
@@ -13,29 +15,33 @@ const completar = (fila) => {
   return { ...fila, ...(atorada && { estado: "fallo", problema: "ia_ocupada" }), guardados: JSON.parse(fila.guardados) };
 };
 
+export async function revisarLimite(db, ownerId, ahora = Date.now()) {
+  const hoy = await db
+    .prepare("SELECT COUNT(*) AS n FROM tareas WHERE owner_id = ? AND via = 'openai' AND creado > ?")
+    .bind(ownerId, new Date(ahora - 86_400_000).toISOString())
+    .first();
+  if (hoy.n >= POR_DIA) throw new Aviso("muchas_preguntas", 429);
+}
+
+export const tareaDeClave = async (db, ownerId, clave) =>
+  (await db.prepare("SELECT tarea_id FROM tareas WHERE owner_id = ? AND clave = ?").bind(ownerId, clave).first())?.tarea_id;
+
 // The same form sent twice gives back the first task instead of asking, and paying, again.
-export async function crearTarea(db, ownerId, { area, texto, estado, via, clave = null, ejemplo = 0 }) {
-  const limpio = limpiar(texto, MAX_TEXTO);
+// "medio" says if it came with a photo or a voice note, which are not kept.
+export async function crearTarea(db, ownerId, { area, texto, estado, via, medio = "", clave = null, ejemplo = 0 }) {
+  const limpio = limpiar(texto, medio ? MAX_DICTADO : MAX_TEXTO);
   if (!limpio) throw new Aviso("falta_pregunta");
-  const ahora = new Date();
-  if (via === "openai") {
-    const hoy = await db
-      .prepare("SELECT COUNT(*) AS n FROM tareas WHERE owner_id = ? AND via = 'openai' AND creado > ?")
-      .bind(ownerId, new Date(ahora - 86_400_000).toISOString())
-      .first();
-    if (hoy.n >= POR_DIA) throw new Aviso("muchas_preguntas", 429);
-  }
+  if (via === "openai") await revisarLimite(db, ownerId);
   const creada = await db
     .prepare(
-      `INSERT INTO tareas (owner_id, tarea_id, area, texto, estado, via, creado, clave, es_ejemplo)
-       VALUES (?1, (SELECT COALESCE(MAX(tarea_id), 0) + 1 FROM tareas WHERE owner_id = ?1), ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+      `INSERT INTO tareas (owner_id, tarea_id, area, texto, estado, via, creado, clave, es_ejemplo, medio)
+       VALUES (?1, (SELECT COALESCE(MAX(tarea_id), 0) + 1 FROM tareas WHERE owner_id = ?1), ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
        ON CONFLICT (owner_id, clave) DO NOTHING RETURNING tarea_id`,
     )
-    .bind(ownerId, area, limpio, estado, via, ahora.toISOString(), clave, ejemplo)
+    .bind(ownerId, area, limpio, estado, via, new Date().toISOString(), clave, ejemplo, medio)
     .first();
   if (creada) return { id: creada.tarea_id, nueva: true };
-  const anterior = await db.prepare("SELECT tarea_id FROM tareas WHERE owner_id = ? AND clave = ?").bind(ownerId, clave).first();
-  return { id: anterior.tarea_id, nueva: false };
+  return { id: await tareaDeClave(db, ownerId, clave), nueva: false };
 }
 
 export const terminarTarea = (db, ownerId, id, { area, respuesta = "", problema = "", falta = "", guardados = [] }) =>

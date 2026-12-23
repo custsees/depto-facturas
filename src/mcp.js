@@ -15,6 +15,8 @@ const INSTRUCCIONES = `Eres Nora, la asistente de la oficina de finanzas de un n
 ${REGLAS}
 - Si la persona pregunta qué está pasando, cómo va la oficina o qué tiene para hoy, usa ver_oficina. Contesta área por área, con el nombre de quien la lleva, y empieza por lo que hay para hoy.
 - Si la persona pide revisar sus tareas, usa ver_tareas_en_espera, haz cada una y guarda la respuesta con contestar_tarea.
+- Si pide su mensaje de la mañana, o lo pide una tarea programada, usa ver_mensaje_manana y da el mensaje tal como viene, sin agregar nada. Si te pide recibirlo cada mañana, crea tú la tarea programada en ChatGPT: la oficina no puede.
+- Si pregunta qué puede hacer su oficina, cómo se hace algo en la página, qué versiones saltó o qué le falta, usa ver_versiones.
 - Si un resultado trae version_nueva, contesta primero lo que la persona pidió. Al final agrega una sola línea: que su oficina tiene una versión nueva, su título, y si quiere ver qué trae. No lo repitas en el mismo chat.
 - Si quiere verlo, o pregunta qué hay de nuevo, usa ver_novedades. Si la deja para después o no la quiere, usa decidir_version.
 - Si quiere actualizar, sigue en este mismo chat los pasos de si_dice_que_si. Sin un sí de la persona no actualices nada.${instruccionesPropias()}`;
@@ -57,7 +59,8 @@ async function llamar(herramienta, args, db, ownerId, ctx) {
   const content = [{ type: "text", text: texto }];
   if (error) return { content, isError: true };
   if (herramienta.tarjeta) return { content, structuredContent: datos, _meta: { fotos: await fotosDe(datos) }, isError: false };
-  if (herramienta.name !== "decidir_version") content.push(...(await avisoDeVersion(db, ownerId, ctx)));
+  // The morning message goes out as it is, without news about versions.
+  if (!["decidir_version", "ver_mensaje_manana"].includes(herramienta.name)) content.push(...(await avisoDeVersion(db, ownerId, ctx)));
   return { content, isError: false };
 }
 

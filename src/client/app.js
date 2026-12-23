@@ -134,7 +134,8 @@ for (const grupo of todos("[data-lineas]")) {
   sumar();
 }
 
-// A photo from a phone is far too large for an invoice, so the browser makes the logo small before sending it.
+// A photo from a phone is far too large to send, so the browser makes it small first.
+const MAX_SEGUNDOS = 120;
 const ANCHO_LOGO = 480;
 const ALTO_LOGO = 240;
 const leerComo = (archivo) =>
@@ -144,31 +145,35 @@ const leerComo = (archivo) =>
     lector.onerror = mal;
     lector.readAsDataURL(archivo);
   });
+// Leaves the field with a smaller JPEG of the picture. If the browser can't open it, the site checks the original.
+async function achicar(campo, ancho, alto, calidad) {
+  const [archivo] = campo.files;
+  try {
+    const imagen = new Image();
+    imagen.src = await leerComo(archivo);
+    await imagen.decode();
+    const escala = Math.min(1, ancho / imagen.width, alto / imagen.height);
+    const lienzo = Object.assign(document.createElement("canvas"), { width: Math.max(1, Math.round(imagen.width * escala)), height: Math.max(1, Math.round(imagen.height * escala)) });
+    const pincel = lienzo.getContext("2d");
+    // JPEG has no transparency. On white, a logo also fits in the PDF file.
+    pincel.fillStyle = "#fff";
+    pincel.fillRect(0, 0, lienzo.width, lienzo.height);
+    pincel.imageSmoothingQuality = "high";
+    pincel.drawImage(imagen, 0, 0, lienzo.width, lienzo.height);
+    const hecho = await new Promise((listo) => lienzo.toBlob(listo, "image/jpeg", calidad));
+    const caja = new DataTransfer();
+    caja.items.add(new File([hecho], "imagen.jpg", { type: "image/jpeg" }));
+    campo.files = caja.files;
+  } catch (error) {
+    console.warn("La imagen se manda como está:", error?.message);
+  }
+}
 for (const campo of todos("[data-logo]")) {
   campo.addEventListener("change", async () => {
-    const [archivo] = campo.files;
-    if (!archivo) return;
+    if (!campo.files.length) return;
     const boton = campo.form.querySelector("button");
     boton.disabled = true;
-    try {
-      const imagen = new Image();
-      imagen.src = await leerComo(archivo);
-      await imagen.decode();
-      const escala = Math.min(1, ANCHO_LOGO / imagen.width, ALTO_LOGO / imagen.height);
-      const lienzo = Object.assign(document.createElement("canvas"), { width: Math.max(1, Math.round(imagen.width * escala)), height: Math.max(1, Math.round(imagen.height * escala)) });
-      const pincel = lienzo.getContext("2d");
-      // A white JPEG, so the logo also fits in the PDF file.
-      pincel.fillStyle = "#fff";
-      pincel.fillRect(0, 0, lienzo.width, lienzo.height);
-      pincel.imageSmoothingQuality = "high";
-      pincel.drawImage(imagen, 0, 0, lienzo.width, lienzo.height);
-      const hecho = await new Promise((listo) => lienzo.toBlob(listo, "image/jpeg", 0.92));
-      const caja = new DataTransfer();
-      caja.items.add(new File([hecho], "logo.jpg", { type: "image/jpeg" }));
-      campo.files = caja.files;
-    } catch {
-      // The site checks the original file and says what is wrong with it.
-    }
+    await achicar(campo, ANCHO_LOGO, ALTO_LOGO, 0.92);
     boton.disabled = false;
   });
 }
@@ -220,6 +225,8 @@ for (const edificio of todos("[data-oficina]")) {
   const acercar = (id) => angosta.matches && document.getElementById(id).scrollIntoView({ behavior: quieta ? "auto" : "smooth", block: id === "charla" ? "nearest" : "start" });
   let escena = null;
   let ocupada = false;
+  // The conversation as it was, in case the question can't be sent.
+  let previa = null;
   // A normal visit, for whatever can't be swapped here.
   const visitar = (ruta) => {
     const enlace = Object.assign(document.createElement("a"), { href: ruta });
@@ -240,7 +247,10 @@ for (const edificio of todos("[data-oficina]")) {
       // An approved reminder, for example, continues on its invoice.
       if (r.redirected || !opciones) return visitar(pathname + search + hash);
       const problema = pagina.querySelector(".aviso.mal");
-      if (problema) return avisar(problema);
+      if (problema) {
+        previa?.();
+        return avisar(problema);
+      }
       return visitar("/");
     }
     for (const id of PARTES) document.getElementById(id).replaceWith(pagina.getElementById(id));
@@ -263,6 +273,7 @@ for (const edificio of todos("[data-oficina]")) {
       visitar("/");
     } finally {
       ocupada = false;
+      previa = null;
       escena?.pensar(false);
     }
   }
@@ -289,25 +300,31 @@ for (const edificio of todos("[data-oficina]")) {
   edificio.addEventListener("click", (evento) => {
     const boton = evento.target.closest("button[data-pizarra]");
     if (boton) abrirPizarra(boton.dataset.pizarra, boton.getBoundingClientRect());
-    // A click outside the open board closes it.
-    if (evento.target.id === "pizarra") evento.target.close();
+    if (evento.target.closest("[data-decir]")) document.getElementById("decir").showModal();
+    // A click outside an open window closes it.
+    if (evento.target.matches("dialog")) evento.target.close();
   });
   edificio.addEventListener("submit", (evento) => {
     if (evento.target.method === "dialog") return;
     evento.preventDefault();
     const forma = evento.target;
-    const datos = new URLSearchParams(new FormData(forma));
     if (ocupada) return;
+    const llenos = new FormData(forma);
+    const voz = forma.voz;
+    if (voz) llenos.set("voz", voz);
+    const datos = voz || llenos.get("foto")?.size ? llenos : new URLSearchParams([...llenos].filter(([, valor]) => typeof valor === "string"));
     const pregunta = /^\/(preguntar|tarea\/repetir)$/.test(forma.getAttribute("action"));
     if (pregunta) {
-      mostrarEspera(forma.querySelector("textarea")?.value ?? (datos.has("rapida") ? forma.textContent : ""));
+      const { quees } = forma.dataset;
+      mostrarEspera((voz ? "" : forma.querySelector("textarea")?.value) || (datos.has("rapida") ? forma.textContent : quees ?? ""));
       escena?.pensar(true, evento.submitter?.dataset.area ?? datos.get("area") ?? "nora");
     }
-    hacer(forma.getAttribute("action"), { method: "POST", body: datos }).then(() => pregunta && acercar("charla"));
+    hacer(evento.submitter?.getAttribute("formaction") ?? forma.getAttribute("action"), { method: "POST", body: datos }).then(() => pregunta && acercar("charla"));
   });
   // The question shows at once, while the team works on it.
   function mostrarEspera(texto) {
     const charla = document.getElementById("charla");
+    const [antes, estaban] = [[...charla.childNodes], todos("textarea, button", charla).filter((x) => !x.disabled)];
     let lista = charla.querySelector("[data-charla]");
     if (!lista) {
       const caja = Object.assign(document.createElement("div"), { className: "conversacion" });
@@ -325,7 +342,103 @@ for (const edificio of todos("[data-oficina]")) {
     fila.append(dice);
     lista.append(fila);
     alFinal();
-    for (const campo of todos("textarea, button", charla)) campo.disabled = true;
+    for (const campo of estaban) campo.disabled = true;
+    previa = () => {
+      fila.remove();
+      charla.replaceChildren(...antes);
+      for (const campo of estaban) campo.disabled = false;
+    };
+  }
+
+  // A photo or a voice note, in the same box as the questions.
+  function prepararMedios(forma) {
+    const parte = (nombre) => forma.querySelector(`[data-${nombre}]`);
+    for (const boton of todos("[data-decir]", forma)) boton.hidden = false;
+    const [foto, grabar, texto] = [parte("foto"), parte("grabar"), forma.elements.texto];
+    if (!foto) return;
+    const ver = (nombre, si) => {
+      const x = parte(nombre);
+      if (x) x.hidden = !si;
+    };
+    const conFoto = (si) => {
+      ver("adjunto", si);
+      ver("permitir", si);
+      texto.required = !si;
+      if (!si) foto.value = "";
+      forma.dataset.quees = si ? foto.closest("label").title : "";
+    };
+    foto.addEventListener("change", async () => {
+      if (!foto.files.length) return conFoto(false);
+      const [vista, aviso] = [parte("adjunto").querySelector("img"), parte("aviso")];
+      // A big photo takes a moment to shrink, so the box says what it is doing.
+      conFoto(true);
+      vista.hidden = parte("enviar").disabled = true;
+      aviso.textContent = aviso.dataset.preparando;
+      await achicar(foto, 2000, 2000, 0.85);
+      parte("enviar").disabled = false;
+      // Removed while it was getting ready.
+      if (parte("adjunto").hidden) return conFoto(false);
+      vista.src = await leerComo(foto.files[0]);
+      vista.hidden = false;
+      aviso.textContent = aviso.dataset.lista;
+      texto.focus();
+    });
+    parte("quitar").addEventListener("click", () => conFoto(false));
+
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return;
+    grabar.hidden = false;
+    let grabadora = null;
+    const terminar = (mandar) => {
+      if (!grabadora) return;
+      grabadora.mandar = mandar;
+      grabadora.stop();
+    };
+    grabar.addEventListener("click", async () => {
+      ver("sinmicro", false);
+      let microfono;
+      try {
+        microfono = await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch (error) {
+        console.warn("Sin micrófono:", error?.name);
+        return ver("sinmicro", true);
+      }
+      const trozos = [];
+      grabadora = new MediaRecorder(microfono, { audioBitsPerSecond: 32_000 });
+      const [empezo, tiempo] = [Date.now(), parte("tiempo")];
+      const reloj = setInterval(() => {
+        const segundos = Math.floor((Date.now() - empezo) / 1000);
+        tiempo.textContent = `${Math.floor(segundos / 60)}:${String(segundos % 60).padStart(2, "0")}`;
+        if (segundos >= MAX_SEGUNDOS) terminar(true);
+      }, 250);
+      grabadora.addEventListener("dataavailable", (evento) => trozos.push(evento.data));
+      grabadora.addEventListener("stop", () => {
+        clearInterval(reloj);
+        for (const pista of microfono.getTracks()) pista.stop();
+        const { mandar, mimeType } = grabadora;
+        grabadora = null;
+        ver("grabando", false);
+        forma.classList.remove("grabando");
+        tiempo.textContent = "0:00";
+        if (!mandar || !forma.isConnected) return;
+        forma.voz = new File(trozos, "voz", { type: mimeType });
+        forma.dataset.quees = grabar.title;
+        texto.required = false;
+        forma.requestSubmit(parte("enviar"));
+        forma.voz = null;
+        texto.required = !foto.files.length;
+      });
+      grabadora.start();
+      forma.classList.add("grabando");
+      ver("grabando", true);
+      ver("permitir", true);
+      parte("listo").focus();
+    });
+    parte("cancelar").addEventListener("click", () => {
+      terminar(false);
+      ver("permitir", foto.files.length > 0);
+      grabar.focus();
+    });
+    parte("listo").addEventListener("click", () => terminar(true));
   }
   function preparar() {
     const campo = edificio.querySelector(".caja textarea");
@@ -339,6 +452,7 @@ for (const edificio of todos("[data-oficina]")) {
       evento.preventDefault();
       if (campo.value.trim()) campo.form.requestSubmit();
     });
+    prepararMedios(campo.form);
     for (const boton of todos("button[data-pizarra]", edificio)) boton.hidden = false;
     todos("[data-grafica]", edificio).forEach(prepararGrafica);
     alFinal();

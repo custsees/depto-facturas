@@ -17,14 +17,15 @@ const COLUMNAS = {
   cuentas: ["cuenta_id", "nombre", "vence", "dia", "importe_centavos", "repite", "estado", "clave", "es_ejemplo"],
   cuentas_pagadas: ["cuenta_id", "vence", "fecha", "importe_centavos", "creado"],
   actividad: ["actividad_id", "cuando", "quien", "accion", "factura_id", "antes", "despues", "es_ejemplo"],
-  tareas: ["tarea_id", "area", "texto", "estado", "via", "respuesta", "problema", "falta_permiso", "guardados", "creado", "terminado", "clave", "es_ejemplo"],
+  tareas: ["tarea_id", "area", "texto", "estado", "via", "respuesta", "problema", "falta_permiso", "guardados", "creado", "terminado", "clave", "es_ejemplo", "medio"],
   estimados: ["estimado_id", "numero", "cliente_id", "emision", "vence", "impuesto_pb", "subtotal_centavos", "impuesto_centavos", "total_centavos", "deposito_centavos", "nota", "estado", "version", "factura_id", "creado_por", "creado", "clave", "es_ejemplo"],
   partidas_estimado: ["estimado_id", "linea", "descripcion", "cantidad_centesimas", "precio_centavos", "importe_centavos"],
   logos: ["tipo", "datos"],
+  cuentas_propuestas: ["propuesta_id", "nombre", "importe_centavos", "vence", "repite", "pagada", "estado", "creado_por", "creado", "es_ejemplo"],
 };
 // Copies made before a table or a column existed don't have it.
-const TABLAS_NUEVAS = ["tareas", "estimados", "partidas_estimado", "logos", ...Object.keys(tablasPropias())];
-const COLUMNAS_NUEVAS = { negocio: { enlace_pago: "" }, facturas: { deposito_centavos: 0 } };
+const TABLAS_NUEVAS = ["tareas", "estimados", "partidas_estimado", "logos", "cuentas_propuestas", ...Object.keys(tablasPropias())];
+const COLUMNAS_NUEVAS = { negocio: { enlace_pago: "" }, facturas: { deposito_centavos: 0 }, tareas: { medio: "" } };
 const TABLAS = Object.keys(COLUMNAS);
 export const MAX_COPIA = 20_000_000;
 

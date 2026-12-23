@@ -5,18 +5,19 @@ import { DIAS_SIN_RESPUESTA, listarEstimados } from "./datos/estimados.js";
 import { codigoDe, listarFacturas } from "./datos/facturas.js";
 import { listarCuentas, proyectar, saldoDeHoy } from "./datos/flujo.js";
 import { sumarMes } from "./datos/pagos.js";
+import { leerPropuestas } from "./datos/propuestas.js";
 import { leerTareas } from "./datos/tareas.js";
 import { dinero, sumarDias } from "./dinero.js";
 import { TEXTOS, fechaCorta, haceCuanto } from "./textos.js";
 
 export const AREAS = ["facturas", "cobros", "pagos", "cuentas", "flujo"];
-export const AREA_DE = { factura: "facturas", estimado: "facturas", recordatorio: "cobros", pago: "pagos" };
+export const AREA_DE = { factura: "facturas", estimado: "facturas", recordatorio: "cobros", pago: "pagos", cuenta: "cuentas" };
 const RECIENTE = 5 * 60_000;
 
 // The desk each recorded action belongs to. The rest is Nora's.
-export const areaDeActo = (accion) => ({ ...AREA_DE, cuenta: "cuentas", saldo: "flujo" })[accion.split("_")[0]] ?? "nora";
+export const areaDeActo = (accion) => ({ ...AREA_DE, saldo: "flujo" })[accion.split("_")[0]] ?? "nora";
 
-// Everything that waits for the person: drafts of invoices and estimates, reminders and proposed payments.
+// Everything that waits for the person: drafts of invoices and estimates, reminders, and proposed payments and bills.
 // "conMensaje" has the invoices with a reminder already prepared or approved.
 async function leerPendientes(db, ownerId, facturas, estimados) {
   const [recordatorios, pagos] = await db.batch([
@@ -31,6 +32,7 @@ async function leerPendientes(db, ownerId, facturas, estimados) {
       ...recordatorios.results.filter((r) => r.estado === "pendiente").map((r) => ({ tipo: "recordatorio", f: de(r.factura_id), r })),
       ...facturas.filter((f) => f.estado === "borrador").map((f) => ({ tipo: "factura", f })),
       ...estimados.filter((e) => e.estado === "borrador").map((f) => ({ tipo: "estimado", f })),
+      ...(await leerPropuestas(db, ownerId)).map((c) => ({ tipo: "cuenta", c })),
     ],
   };
 }
@@ -132,7 +134,7 @@ export function contarOficina(o, idioma) {
       area: nombre(x.area), responsable: t.areas[x.area].quien, estado: t.estados[x.estado], ahora: x.linea,
       numeros: Object.fromEntries(x.datos), esperan_decision: x.paraTi, ...(x.ultimo && { ultimo_trabajo: trabajo(x.ultimo) }),
     })),
-    esperan_decision: o.pendientes.map((d) => `${t.decisionTipos[d.tipo]}: ${d.f.codigo}, ${d.f.cliente}`),
+    esperan_decision: o.pendientes.map((d) => `${t.decisionTipos[d.tipo]}: ${d.c ? `${d.c.nombre}, ${dinero(d.c.importe_centavos, idioma)}` : `${d.f.codigo}, ${d.f.cliente}`}`),
     ultimos_trabajos: o.trabajos.slice(0, 8).map(trabajo),
     tareas_en_espera: o.tareas.filter((x) => x.estado === "espera").length,
   };

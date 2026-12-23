@@ -8,6 +8,15 @@ const FIRMAS = {
   "image/webp": (b) => String.fromCharCode(...b.slice(0, 4), ...b.slice(8, 12)) === "RIFFWEBP",
 };
 
+// What a file says about itself doesn't count: its first bytes decide which kind of picture it is.
+export const tipoDeImagen = (bytes) => Object.keys(FIRMAS).find((x) => bytes.length > 12 && FIRMAS[x](bytes));
+export const leerBytes = async (archivo) => (!archivo || typeof archivo === "string" ? new Uint8Array() : new Uint8Array(await archivo.arrayBuffer()));
+export function enBase64(bytes) {
+  let texto = "";
+  for (let i = 0; i < bytes.length; i += 8192) texto += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return btoa(texto);
+}
+
 export const esLogo = ({ tipo, datos }) => Object.hasOwn(FIRMAS, tipo) && /^[A-Za-z0-9+/]+={0,2}$/.test(datos) && datos.length <= MAX_LOGO * 1.4;
 
 // The address of the picture, or nothing.
@@ -16,17 +25,14 @@ export async function leerLogo(db, ownerId) {
   return fila ? `data:${fila.tipo};base64,${fila.datos}` : "";
 }
 
-// What the file says about itself doesn't count: its first bytes decide which kind of picture it is.
 export async function guardarLogo(db, ownerId, negocio, archivo) {
-  const bytes = !archivo || typeof archivo === "string" ? new Uint8Array() : new Uint8Array(await archivo.arrayBuffer());
-  const tipo = Object.keys(FIRMAS).find((x) => bytes.length > 12 && FIRMAS[x](bytes));
+  const bytes = await leerBytes(archivo);
+  const tipo = tipoDeImagen(bytes);
   if (!tipo || bytes.length > MAX_LOGO) throw new Aviso("logo_invalido");
-  let texto = "";
-  for (let i = 0; i < bytes.length; i += 8192) texto += String.fromCharCode(...bytes.subarray(i, i + 8192));
   await db.batch([
     db
       .prepare("INSERT INTO logos (owner_id, tipo, datos) VALUES (?, ?, ?) ON CONFLICT (owner_id) DO UPDATE SET tipo = excluded.tipo, datos = excluded.datos")
-      .bind(ownerId, tipo, btoa(texto)),
+      .bind(ownerId, tipo, enBase64(bytes)),
     anotar(db, ownerId, { quien: "persona", accion: "marca_logo", ejemplo: negocio.es_ejemplo }),
   ]);
 }

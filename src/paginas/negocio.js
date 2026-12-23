@@ -61,6 +61,7 @@ ${negocio.es_ejemplo ? h`<p>${t.ejemploAviso}</p><div class="fila"><a class="bot
 ${marca({ t, negocio, logo, enlace })}</div>
 <div><section class="pila" id="equipo"><h2>${t.equipoIA}</h2>${resumenClave(clave, idioma)}<p class="suave">${t.iaPrivado}</p></section>
 <section class="pila" id="chatgpt"><h2>${t.chatgpt.titulo}</h2><p>${t.chatgpt.texto}</p><ul class="frases">${t.chatgpt.frases.map((frase) => h`<li class="frase"><code>${frase}</code><button class="claro" type="button" data-copiar="${frase}" data-listo="${t.copiado}">${t.copiar}</button></li>`)}</ul><p class="suave">${t.chatgpt.nota}</p></section>
+<section class="pila"><h2>${t.manana.titulo}</h2><p class="suave">${t.manana.texto}</p><a class="boton claro" href="/manana">${t.manana.ver}</a></section>
 <section class="pila"><h2>${t.copia}</h2><p class="suave">${t.copiaTexto}</p><a class="boton claro" href="/copia" download>${t.descargar}</a></section>
 <section class="pila"><h2>${t.version.seccion}</h2><p class="suave">${t.version.tienes(VERSION)}</p><a class="boton claro" href="/actualizar">${t.version.ver}</a></section>
 <section class="pila"><h2>${t.noPoner}</h2><p class="suave">${t.noPonerTexto}</p></section>

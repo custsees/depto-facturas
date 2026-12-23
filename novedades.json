@@ -1,5 +1,47 @@
 [
   {
+    "version": "0.9.0",
+    "fecha": "2026-12-23",
+    "tipo": "novedad",
+    "datos": "agrega",
+    "es": {
+      "titulo": "Tus versiones, tu voz, tus fotos y un mensaje cada mañana",
+      "cambios": [
+        "La página de versiones te dice qué tienes, cómo usarlo, qué te falta y en qué mejoraría tu oficina.",
+        "Toca el micrófono y pide las cosas hablando.",
+        "Toma una foto de una cuenta, un recibo o tus notas, y tu equipo prepara el borrador. Tú lo apruebas.",
+        "Recibe cada mañana, en ChatGPT, quién te debe, qué hay que pagar y qué espera por ti.",
+        "Tu equipo y ChatGPT proponen cuentas por pagar. Cuentan solo cuando tú las agregas."
+      ],
+      "antes": "La página solo mostraba la versión nueva.",
+      "despues": "Lo que te falta y lo que ya tienes, función por función.",
+      "funciones": [
+        { "nombre": "Tus versiones, función por función", "mejora": "Sabes qué tienes, qué te falta y qué ganas si lo instalas.", "uso": "En Mi negocio, toca Ver versiones.", "ruta": "/actualizar" },
+        { "nombre": "Dilo con tu voz", "mejora": "Pides una factura o anotas un cobro sin escribir, por ejemplo desde el carro estacionado.", "uso": "En Oficina, toca el micrófono y habla. Necesita tu clave de OpenAI.", "ruta": "/" },
+        { "nombre": "Toma una foto", "mejora": "Una cuenta, un recibo o tus notas de un trabajo se convierten en un borrador que tú apruebas.", "uso": "En Oficina, toca la cámara. Necesita tu clave de OpenAI, o manda la foto en ChatGPT.", "ruta": "/" },
+        { "nombre": "Tu mensaje de la mañana", "mejora": "Empiezas el día sabiendo quién te debe, qué hay que pagar y qué espera por ti.", "uso": "Elige la hora y copia la frase que crea el horario en ChatGPT.", "ruta": "/manana" }
+      ]
+    },
+    "en": {
+      "titulo": "Your versions, your voice, your photos and a message every morning",
+      "cambios": [
+        "The versions page tells you what you have, how to use it, what you're missing and how it would improve your office.",
+        "Tap the microphone and ask for things out loud.",
+        "Take a photo of a bill, a receipt or your notes, and your team prepares the draft. You approve it.",
+        "Every morning, in ChatGPT, get who owes you, what has to be paid and what waits for you.",
+        "Your team and ChatGPT propose bills to pay. They count only when you add them."
+      ],
+      "antes": "The page only showed the new version.",
+      "despues": "What you're missing and what you already have, feature by feature.",
+      "funciones": [
+        { "nombre": "Your versions, feature by feature", "mejora": "You know what you have, what you're missing and what you gain by installing it.", "uso": "Under My business, tap See versions.", "ruta": "/actualizar" },
+        { "nombre": "Say it with your voice", "mejora": "You ask for an invoice or note a payment without typing, for example from your parked car.", "uso": "In Office, tap the microphone and talk. It needs your OpenAI key.", "ruta": "/" },
+        { "nombre": "Take a photo", "mejora": "A bill, a receipt or your notes about a job become a draft that you approve.", "uso": "In Office, tap the camera. It needs your OpenAI key, or send the photo in ChatGPT.", "ruta": "/" },
+        { "nombre": "Your morning message", "mejora": "You start the day knowing who owes you, what has to be paid and what waits for you.", "uso": "Choose the time and copy the line that creates the schedule in ChatGPT.", "ruta": "/manana" }
+      ]
+    }
+  },
+  {
     "version": "0.8.0",
     "fecha": "2026-12-23",
     "tipo": "novedad",
@@ -15,7 +57,15 @@
         "Tu equipo y ChatGPT también preparan estimados. Tú los apruebas."
       ],
       "antes": "Solo había facturas.",
-      "despues": "Un estimado con su mensaje listo y la respuesta de tu cliente."
+      "despues": "Un estimado con su mensaje listo y la respuesta de tu cliente.",
+      "funciones": [
+        { "nombre": "Estimados", "mejora": "Tu cliente ve el precio antes de que empieces, y tú sabes quién no ha contestado.", "uso": "En Facturas, entra en Estimados y toca Hacer un estimado.", "ruta": "/estimados/nuevo" },
+        { "nombre": "De estimado a factura", "mejora": "Cuando te dicen que sí, no vuelves a escribir nada.", "uso": "Abre el estimado y toca Dijo que sí, hacer la factura.", "ruta": "/estimados" },
+        { "nombre": "Depósitos", "mejora": "Pides dinero para empezar y ves cuánto falta.", "uso": "Escribe el depósito al hacer un estimado o una factura.", "ruta": "/facturas/nueva" },
+        { "nombre": "Botón para que te paguen", "mejora": "Tu cliente paga en línea y el dinero llega directo a tu cuenta.", "uso": "En Mi negocio, guarda tu enlace de PayPal, Stripe o Square.", "ruta": "/negocio#marca" },
+        { "nombre": "Tu logo", "mejora": "Tus facturas y estimados se ven como de tu negocio.", "uso": "En Mi negocio, sube tu logo.", "ruta": "/negocio#marca" },
+        { "nombre": "Descargar en PDF", "mejora": "Mandas el papel por WhatsApp o correo.", "uso": "Abre una factura aprobada y toca Descargar PDF.", "ruta": "/facturas" }
+      ]
     },
     "en": {
       "titulo": "Estimates, deposits and a button to get paid",
@@ -28,7 +78,15 @@
         "Your team and ChatGPT prepare estimates too. You approve them."
       ],
       "antes": "There were only invoices.",
-      "despues": "An estimate with its message ready and your customer's answer."
+      "despues": "An estimate with its message ready and your customer's answer.",
+      "funciones": [
+        { "nombre": "Estimates", "mejora": "Your customer sees the price before you start, and you know who hasn't answered.", "uso": "In Invoices, go to Estimates and tap Make an estimate.", "ruta": "/estimados/nuevo" },
+        { "nombre": "From estimate to invoice", "mejora": "When they say yes, you don't type anything again.", "uso": "Open the estimate and tap They said yes, make the invoice.", "ruta": "/estimados" },
+        { "nombre": "Deposits", "mejora": "You ask for money to start and see how much is missing.", "uso": "Write the deposit when you make an estimate or an invoice.", "ruta": "/facturas/nueva" },
+        { "nombre": "A button to get paid", "mejora": "Your customer pays online and the money goes straight to your account.", "uso": "Under My business, save your PayPal, Stripe or Square link.", "ruta": "/negocio#marca" },
+        { "nombre": "Your logo", "mejora": "Your invoices and estimates look like your business.", "uso": "Under My business, add your logo.", "ruta": "/negocio#marca" },
+        { "nombre": "Download as PDF", "mejora": "You send the paper by WhatsApp or email.", "uso": "Open an approved invoice and tap Download PDF.", "ruta": "/facturas" }
+      ]
     }
   },
   {
@@ -46,7 +104,12 @@
         "Si tu computadora pide menos movimiento, la oficina se queda quieta."
       ],
       "antes": "Las pantallas eran solo un dibujo.",
-      "despues": "Se abren con los números de cada área."
+      "despues": "Se abren con los números de cada área.",
+      "funciones": [
+        { "nombre": "Pantallas que se abren", "mejora": "Ves los números de las cinco áreas juntos.", "uso": "En Oficina, toca una pantalla o el botón Ver cada área.", "ruta": "/" },
+        { "nombre": "El dinero en movimiento", "mejora": "Ves de un vistazo cuánto entra y cuánto sale.", "uso": "En Oficina, toca las monedas para ver tu dinero día por día.", "ruta": "/" },
+        { "nombre": "Tu equipo se mueve", "mejora": "Notas quién tiene algo pendiente sin leer.", "uso": "En Oficina, mira quién está de pie.", "ruta": "/" }
+      ]
     },
     "en": {
       "titulo": "An office that moves, with screens that open",
@@ -58,7 +121,12 @@
         "If your computer asks for less motion, the office stays still."
       ],
       "antes": "The screens were only a drawing.",
-      "despues": "They open with the numbers for each area."
+      "despues": "They open with the numbers for each area.",
+      "funciones": [
+        { "nombre": "Screens that open", "mejora": "You see the numbers of all five areas together.", "uso": "In Office, tap a screen or the button See each area.", "ruta": "/" },
+        { "nombre": "Money in motion", "mejora": "You see at a glance how much comes in and goes out.", "uso": "In Office, tap the coins to see your money day by day.", "ruta": "/" },
+        { "nombre": "Your team moves", "mejora": "You notice who has something pending without reading.", "uso": "In Office, look at who is standing.", "ruta": "/" }
+      ]
     }
   },
   {
@@ -76,7 +144,11 @@
         "La encuentras en Tareas, y también desde tu oficina."
       ],
       "antes": "Una lista larga al final de Mi negocio.",
-      "despues": "Una gráfica para cada agente, y frases claras."
+      "despues": "Una gráfica para cada agente, y frases claras.",
+      "funciones": [
+        { "nombre": "Quién hizo qué", "mejora": "Revisas qué hizo tu equipo y qué decidiste tú.", "uso": "En Tareas, entra en Quién hizo qué.", "ruta": "/trabajo" },
+        { "nombre": "Una gráfica por agente", "mejora": "Comparas el trabajo de cada quien en 7 o 30 días.", "uso": "En Quién hizo qué, elige 7 o 30 días.", "ruta": "/trabajo?dias=30" }
+      ]
     },
     "en": {
       "titulo": "Who did what, with a chart for each agent",
@@ -88,7 +160,11 @@
         "You'll find it under Tasks, and from your office too."
       ],
       "antes": "A long list at the end of My business.",
-      "despues": "A chart for each agent, and clear sentences."
+      "despues": "A chart for each agent, and clear sentences.",
+      "funciones": [
+        { "nombre": "Who did what", "mejora": "You check what your team did and what you decided.", "uso": "In Tasks, go to Who did what.", "ruta": "/trabajo" },
+        { "nombre": "A chart for each agent", "mejora": "You compare everyone's work over 7 or 30 days.", "uso": "In Who did what, choose 7 or 30 days.", "ruta": "/trabajo?dias=30" }
+      ]
     }
   },
   {
@@ -106,7 +182,11 @@
         "Cuando funciona, te muestra qué hacer después."
       ],
       "antes": "Seis renglones de texto, sin enlaces.",
-      "despues": "Cuatro pasos con enlaces, y un botón para probar."
+      "despues": "Cuatro pasos con enlaces, y un botón para probar.",
+      "funciones": [
+        { "nombre": "Guía para conectar tu clave", "mejora": "Conectas la inteligencia artificial sin ayuda de un técnico.", "uso": "En Mi negocio, entra en tu clave y sigue los cuatro pasos.", "ruta": "/clave" },
+        { "nombre": "Prueba de tu clave", "mejora": "Sabes si funciona, y si no, cómo arreglarla.", "uso": "En la guía de tu clave, toca Probar mi clave.", "ruta": "/clave" }
+      ]
     },
     "en": {
       "titulo": "Connect your OpenAI key, step by step",
@@ -118,7 +198,11 @@
         "Once it works, it shows you what to do next."
       ],
       "antes": "Six lines of text, with no links.",
-      "despues": "Four steps with links, and a button to test."
+      "despues": "Four steps with links, and a button to test.",
+      "funciones": [
+        { "nombre": "Guide to connect your key", "mejora": "You connect artificial intelligence without a technician.", "uso": "Under My business, open your key and follow the four steps.", "ruta": "/clave" },
+        { "nombre": "Key test", "mejora": "You know if it works, and if not, how to fix it.", "uso": "In your key's guide, tap Test my key.", "ruta": "/clave" }
+      ]
     }
   },
   {
@@ -136,7 +220,11 @@
         "La página Versiones de tu oficina también muestra las fotos."
       ],
       "antes": "Tenías que entrar en tu oficina para enterarte.",
-      "despues": "Tu chat te lo muestra en una tarjeta."
+      "despues": "Tu chat te lo muestra en una tarjeta.",
+      "funciones": [
+        { "nombre": "Novedades en tu chat", "mejora": "Te enteras de una versión nueva mientras preguntas otra cosa.", "uso": "En ChatGPT escribe: @Oficina de finanzas ¿Qué hay de nuevo?", "ruta": "" },
+        { "nombre": "Fotos de antes y ahora", "mejora": "Ves cómo se va a ver antes de decidir.", "uso": "En Mi negocio, toca Ver versiones.", "ruta": "/actualizar" }
+      ]
     },
     "en": {
       "titulo": "Your ChatGPT chat tells you what's new, with pictures",
@@ -148,7 +236,11 @@
         "The Versions page in your office shows the pictures too."
       ],
       "antes": "You had to open your office to find out.",
-      "despues": "Your chat shows you in a card."
+      "despues": "Your chat shows you in a card.",
+      "funciones": [
+        { "nombre": "News in your chat", "mejora": "You hear about a new version while asking about something else.", "uso": "In ChatGPT write: @Oficina de finanzas What's new?", "ruta": "" },
+        { "nombre": "Before and after pictures", "mejora": "You see how it will look before you decide.", "uso": "Under My business, tap See versions.", "ruta": "/actualizar" }
+      ]
     }
   },
   {
@@ -167,7 +259,14 @@
         "Tus colores, nombres y textos van en una carpeta que las actualizaciones no tocan."
       ],
       "antes": "Colores suaves, y sin tu día.",
-      "despues": "Un color fuerte para cada área, y tu día arriba."
+      "despues": "Un color fuerte para cada área, y tu día arriba.",
+      "funciones": [
+        { "nombre": "Tu día", "mejora": "Sabes por dónde empezar, en un solo lugar.", "uso": "En Oficina, mira Tu día.", "ruta": "/" },
+        { "nombre": "Pregunta desde ChatGPT", "mejora": "Preguntas por tu dinero desde el teléfono, sin abrir tu oficina.", "uso": "En Mi negocio, copia una de las frases para ChatGPT.", "ruta": "/negocio#chatgpt" },
+        { "nombre": "Un color por área, y página blanca o negra", "mejora": "Reconoces cada área y descansas la vista.", "uso": "Cambia entre Blanco y Negro en la parte de arriba.", "ruta": "/" },
+        { "nombre": "Avisos de versiones", "mejora": "Tú decides qué instalas y cuándo.", "uso": "En Mi negocio, toca Ver versiones.", "ruta": "/actualizar" },
+        { "nombre": "Tus cambios a salvo", "mejora": "Tus colores, nombres y textos siguen iguales después de actualizar.", "uso": "Pídele a ChatGPT que cambie un color o un nombre de tu oficina.", "ruta": "" }
+      ]
     },
     "en": {
       "titulo": "A color for each area, your day, and you decide when to update",
@@ -180,7 +279,14 @@
         "Your colors, names and texts go in a folder that updates never touch."
       ],
       "antes": "Soft colors, and no list for today.",
-      "despues": "A strong color for each area, and your day at the top."
+      "despues": "A strong color for each area, and your day at the top.",
+      "funciones": [
+        { "nombre": "Your day", "mejora": "You know where to start, in a single place.", "uso": "In Office, look at Your day.", "ruta": "/" },
+        { "nombre": "Ask from ChatGPT", "mejora": "You ask about your money from your phone, without opening your office.", "uso": "Under My business, copy one of the lines for ChatGPT.", "ruta": "/negocio#chatgpt" },
+        { "nombre": "A color for each area, and a white or black page", "mejora": "You recognize each area and rest your eyes.", "uso": "Switch between White and Black at the top.", "ruta": "/" },
+        { "nombre": "Version notices", "mejora": "You decide what to install and when.", "uso": "Under My business, tap See versions.", "ruta": "/actualizar" },
+        { "nombre": "Your changes stay safe", "mejora": "Your colors, names and texts stay the same after an update.", "uso": "Ask ChatGPT to change a color or a name in your office.", "ruta": "" }
+      ]
     }
   },
   {
@@ -194,6 +300,12 @@
         "Una oficina nueva con cinco áreas: facturas, cobros, pagos, cuentas y flujo.",
         "Haz preguntas y pide tareas en la misma página.",
         "Lo que espera tu decisión aparece en un solo lugar."
+      ],
+      "funciones": [
+        { "nombre": "Una oficina con cinco áreas", "mejora": "Cada parte de tu dinero tiene su lugar y su encargado.", "uso": "En Oficina, toca un área.", "ruta": "/" },
+        { "nombre": "Preguntas de un toque", "mejora": "Tienes la respuesta al momento y sin costo.", "uso": "En Oficina, toca una pregunta, como ¿Quién me debe?", "ruta": "/" },
+        { "nombre": "Pide con tus palabras", "mejora": "Tu equipo prepara el trabajo y tú solo revisas.", "uso": "En Oficina, escríbele a Nora. Necesita tu clave de OpenAI, o ChatGPT.", "ruta": "/" },
+        { "nombre": "Necesita tu decisión", "mejora": "Nada sale sin que tú lo apruebes.", "uso": "En Oficina, al lado o debajo del dibujo.", "ruta": "/" }
       ]
     },
     "en": {
@@ -202,6 +314,12 @@
         "A new office with five areas: invoices, collections, payments, bills and cash flow.",
         "Ask questions and give tasks on the same page.",
         "Whatever needs your decision appears in one place."
+      ],
+      "funciones": [
+        { "nombre": "An office with five areas", "mejora": "Each part of your money has its place and someone in charge.", "uso": "In Office, tap an area.", "ruta": "/" },
+        { "nombre": "One-tap questions", "mejora": "You get the answer right away, at no cost.", "uso": "In Office, tap a question, such as Who owes me?", "ruta": "/" },
+        { "nombre": "Ask in your own words", "mejora": "Your team prepares the work and you only review it.", "uso": "In Office, write to Nora. It needs your OpenAI key, or ChatGPT.", "ruta": "/" },
+        { "nombre": "Needs your decision", "mejora": "Nothing goes out unless you approve it.", "uso": "In Office, beside or below the drawing.", "ruta": "/" }
       ]
     }
   },
@@ -210,7 +328,31 @@
     "fecha": "2026-12-23",
     "tipo": "novedad",
     "datos": "agrega",
-    "es": { "titulo": "Primera versión", "cambios": ["Facturas, pagos, recordatorios y los próximos 30 días."] },
-    "en": { "titulo": "First version", "cambios": ["Invoices, payments, reminders and the next 30 days."] }
+    "es": {
+      "titulo": "Primera versión",
+      "cambios": [
+        "Facturas, pagos, recordatorios y los próximos 30 días."
+      ],
+      "funciones": [
+        { "nombre": "Facturas", "mejora": "Los totales salen exactos y cada factura lleva su número.", "uso": "En Facturas, toca Hacer una factura.", "ruta": "/facturas/nueva" },
+        { "nombre": "Pagos completos o en partes", "mejora": "Sabes cuánto falta en cada factura.", "uso": "Elige una factura y toca Anotar un pago.", "ruta": "/facturas?para=pago" },
+        { "nombre": "Recordatorios de cobro", "mejora": "Cobras lo vencido con un mensaje amable que ya está escrito.", "uso": "Elige una factura vencida y toca Preparar recordatorio.", "ruta": "/facturas?para=recordatorio" },
+        { "nombre": "Tus próximos 30 días", "mejora": "Ves con tiempo si te va a faltar dinero.", "uso": "En 30 días, anota tus cuentas y tu dinero de hoy.", "ruta": "/flujo" },
+        { "nombre": "Copia de seguridad", "mejora": "Si algo sale mal, recuperas todo.", "uso": "En Mi negocio, toca Descargar mi copia.", "ruta": "/negocio" }
+      ]
+    },
+    "en": {
+      "titulo": "First version",
+      "cambios": [
+        "Invoices, payments, reminders and the next 30 days."
+      ],
+      "funciones": [
+        { "nombre": "Invoices", "mejora": "Totals are exact and every invoice gets its number.", "uso": "In Invoices, tap Make an invoice.", "ruta": "/facturas/nueva" },
+        { "nombre": "Full or partial payments", "mejora": "You know how much is left on each invoice.", "uso": "Choose an invoice and tap Record a payment.", "ruta": "/facturas?para=pago" },
+        { "nombre": "Payment reminders", "mejora": "You collect what's overdue with a kind message that's already written.", "uso": "Choose an overdue invoice and tap Prepare reminder.", "ruta": "/facturas?para=recordatorio" },
+        { "nombre": "Your next 30 days", "mejora": "You see ahead of time if money will run short.", "uso": "In 30 days, add your bills and today's money.", "ruta": "/flujo" },
+        { "nombre": "Backup", "mejora": "If something goes wrong, you get everything back.", "uso": "Under My business, tap Download my copy.", "ruta": "/negocio" }
+      ]
+    }
   }
 ]

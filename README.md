@@ -22,6 +22,8 @@ One page shows a 3D finance office with five areas around Nora, who coordinates 
 
 **Tu día** says what to do today: bills about to be due, overdue invoices without a reminder, accepted estimates without an invoice, missing deposits, and days when money runs short. Everything that waits for a decision appears under **Necesita tu decisión**. One backup file holds everything and restores into an empty office. The page can be white or black.
 
+**Tu mensaje de la mañana** (`/manana`) has the same facts as **Tu día**, in a few lines. A site can't wake up by itself, so the schedule is a scheduled task in the owner's ChatGPT, or an [automation of the site](https://help.openai.com/en/articles/20001339): the page gives the line that creates it, and says whether today's message was picked up.
+
 ## Questions and tasks
 
 | Way | Needs | Cost |
@@ -31,6 +33,8 @@ One page shows a 3D finance office with five areas around Nora, who coordinates 
 | Questions and tasks from any ChatGPT chat | The site's plugin, installed in ChatGPT | Included in the plan |
 
 On the page, the site's server calls OpenAI's [Responses API](https://developers.openai.com/api/docs/guides/migrate-to-responses) with `store: false`. The question, recent answers and the records it needs go to OpenAI. The key never reaches the browser. The site stops at 60 of these questions a day. Set a hard spending limit at OpenAI too. The page `/clave` guides the owner through creating the key, saving it and publishing again, and tests it with a real question. Without a key, free questions wait under **Tareas** until ChatGPT answers them.
+
+The box also takes a photo or a voice note, up to two minutes. OpenAI turns the voice note into text and then it is a question like any other. A photo goes with the question. The site keeps the text, never the photo or the recording. Without a key, the owner can send either one to the plugin in ChatGPT.
 
 The page `/trabajo` ("Quién hizo qué") shows each agent's work by day, from the activity record and the answered questions. What someone only asks in a ChatGPT chat is not recorded, so it doesn't appear there.
 
@@ -42,11 +46,13 @@ The page `/trabajo` ("Quién hizo qué") shows each agent's work by day, from th
 | Borradores | Yes | Yes | No |
 | Con tu aprobación | Yes | Yes | Yes |
 
-The site enforces the level. No tool approves, confirms, sends or deletes anything: only a person can, on the page. The payment link and the logo are also set only on the page, and the site refuses a reminder or a note from an assistant with any other link.
+The site enforces the level. No tool approves, confirms, sends or deletes anything: only a person can, on the page. A bill the team reads from a photo or a note counts for nothing until the person adds it, and they can correct it first. The payment link and the logo are also set only on the page, and the site refuses a reminder or a note from an assistant with any other link.
 
 ## Updates
 
 The office checks [`novedades.json`](novedades.json) once a day and tells its owner what a new version brings. They can install it, leave it for later, skip it, or turn the notices off. It sends nothing about the business and never installs anything by itself.
+
+The page `/actualizar` lists every version: what the owner is missing and how it would help, which ones they skipped, and what they have, with how to use each feature and a link to it. It reads all of that from `novedades.json`.
 
 In a ChatGPT chat with the site's plugin, the assistant answers the question first and then mentions the new version in one line, once a week at most. If the person wants to see it, a card shows what it brings with before and after pictures (`src/tarjeta.js`, an [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview) card), and the update can start in that same chat. Chats that can't show cards get the same news in words.
 
@@ -54,7 +60,7 @@ To install one, ChatGPT follows [ACTUALIZAR.md](ACTUALIZAR.md). `scripts/actuali
 
 ### Releasing a version
 
-1. Change the number in `src/version.js` and `package.json`, and add an entry at the top of `novedades.json`, in both languages and without technical words. Use `importante` only for errors in money, data or security.
+1. Change the number in `src/version.js` and `package.json`, and add an entry at the top of `novedades.json`, in both languages and without technical words. In `funciones`, say for each feature how it helps (`mejora`), how it is used (`uso`) and the page where it is (`ruta`). Use `importante` only for errors in money, data or security.
 2. If the change can be seen, take before and after pictures with the example data, never with real records. Add what each one shows to the entry (`antes` and `despues`, in both languages) and push the files to the branch `fotos`: `<version>/antes-es.webp`, `despues-es.webp`, `antes-en.webp` and `despues-en.webp`, 960 by 600 and under 150 KB, with a `README.md` that shows them. An installed office downloads them only when someone looks.
 3. Database changes only add: a new file in `drizzle/`, with a default value for every new column. Never edit a published file. The previous version must keep working with the new tables, because that is how a person goes back.
 4. A big feature that changes how the office already works arrives turned off, with a switch in **Mi negocio**. One that only adds pages doesn't need it.
@@ -83,6 +89,7 @@ It needs Node.js 22.13 or newer and has no packages to install.
 | `src/herramientas.js` | What the assistants can do, and their limits |
 | `src/clave.js` | Whether the site sees the owner's key, and whether it works |
 | `src/nora.js` | Answers questions and tasks: one-tap, or with OpenAI |
+| `src/manana.js` | What the morning message says |
 | `src/mcp.js` | The same tools, for ChatGPT |
 | `src/tarjeta.js` | The card a chat shows with what a version brings |
 | `src/client/` | What runs in the browser, including the 3D office |
