@@ -106,22 +106,23 @@ const decidir = (que, mas = {}) => s.enviar("/actualizar/decidir", { que, ...mas
 test("the office checks once a day, sends nothing about the business, and installs nothing", async () => {
   await empezar();
   const pedidos = publicar([nueva("9.1.0"), nueva("9.0.0"), nueva(VERSION)]);
-  assert.doesNotMatch((await visitar()).texto, /Hay una versión nueva/);
-  assert.match((await visitar()).texto, /Hay una versión nueva[\s\S]*Trae 9\.1\.0/);
+  assert.doesNotMatch((await visitar()).texto, /Hay algo nuevo/);
+  assert.match((await visitar()).texto, /Hay algo nuevo[\s\S]*Trae 9\.1\.0/);
   assert.equal(pedidos.length, 1);
   const [url, opciones] = pedidos[0];
   assert.equal(url, NOVEDADES);
   assert.deepEqual([opciones.method, opciones.body, Object.keys(opciones.headers)], [undefined, undefined, ["accept"]]);
   const { texto } = await s.ver("/actualizar");
-  assert.match(texto, /Trae 9\.1\.0[\s\S]*Trae 9\.0\.0[\s\S]*sigue ACTUALIZAR\.md[^<]*9\.1\.0/);
-  assert.ok(texto.indexOf("Trae 9.0.0") < texto.indexOf("Lo que ya tienes") && texto.indexOf("Lo que ya tienes") < texto.indexOf(`Trae ${VERSION}`));
+  assert.match(texto, /Trae 9\.1\.0[\s\S]*Trae 9\.0\.0/);
+  assert.match((await s.ver("/actualizar?ver=poner")).texto, /sigue ACTUALIZAR\.md[^<]*9\.1\.0/);
+  assert.ok(texto.indexOf("Trae 9.0.0") < texto.indexOf("Tu oficina ya hace") && texto.indexOf("Tu oficina ya hace") < texto.indexOf(`Trae ${VERSION}`));
 });
 
 test("the owner can leave it for later, skip it, or turn the notices off", async () => {
   await empezar();
   const pedidos = publicar([nueva("9.1.0")]);
   await visitar();
-  const avisa = async () => /Hay una versión nueva/.test((await visitar()).texto);
+  const avisa = async () => /Hay algo nuevo/.test((await visitar()).texto);
   assert.equal(await avisa(), true);
   assert.equal((await decidir("despues", { ruta: "/" })).destino, "/?hecho=version_decidida");
   assert.equal(await avisa(), false);

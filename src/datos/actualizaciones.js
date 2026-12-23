@@ -28,7 +28,7 @@ export function leerPublicadas(lista) {
   const pies = (x) => Object.fromEntries(CUALES.filter((cual) => x?.[cual]).map((cual) => [cual, corto(x[cual], 160)]));
   // What each version lets the owner do, how it improves the office and how to use it.
   const funciones = (x) => Array.isArray(x?.funciones) && {
-    funciones: x.funciones.slice(0, 12).filter((f) => f?.nombre).map((f) => ({ nombre: corto(f.nombre, 80), mejora: corto(f.mejora, 200), uso: corto(f.uso, 200), ruta: PROPIA.test(f.ruta) ? f.ruta : "" })),
+    funciones: x.funciones.slice(0, 12).filter((f) => f?.nombre).map((f) => ({ nombre: corto(f.nombre, 80), mejora: corto(f.mejora, 200), uso: corto(f.uso, 200), ruta: PROPIA.test(f.ruta) ? f.ruta : "", area: corto(f.area, 20) })),
   };
   const textos = (x) => ({ titulo: corto(x?.titulo, 120), cambios: (Array.isArray(x?.cambios) ? x.cambios : []).slice(0, 12).map((c) => corto(c, 300)), ...pies(x), ...funciones(x) });
   return lista

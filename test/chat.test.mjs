@@ -111,7 +111,7 @@ test("the person can leave it for later or skip it from the chat, and nothing el
   assert.equal((await llamar("decidir_version", { que: "saltar", version: "99.0.0" })).isError, true);
   assert.equal((await llamar("decidir_version", { que: "callar", version: "9.1.0" })).isError, true);
   assert.equal((await llamar("decidir_version", { que: "saltar", version: "9.1.0" })).isError, false);
-  assert.match((await s.ver("/actualizar")).texto, /Saltaste esta versión/);
+  assert.match((await s.ver("/actualizar")).texto, /Si cambias de idea/);
   publicadas = [con("9.2.0"), ...publicadas];
   await s.enviar("/actualizar/buscar");
   assert.equal((await menciona()).version, "9.2.0");

@@ -1,10 +1,12 @@
-// Every version of the office: what it is missing and how that would improve it, what it already has and how to
-// use it, and the three things the owner can do with a new one.
+// What's new for the office, in one answer: yes or no. If yes, what it brings and one button to get it.
+// Version numbers and settings wait at the bottom, for whoever looks for them.
 import { CUALES } from "../datos/actualizaciones.js";
+import { AREAS } from "../oficina.js";
 import { TEXTOS, fecha } from "../textos.js";
 import { forma, h } from "./html.js";
+import { dibujo } from "./oficina.js";
 
-export const VER = ["todas", "faltan", "tengo"];
+const GRUPOS = ["nora", ...AREAS, "negocio"];
 
 const decidir = (que, texto, clase, campos = {}) => forma("/actualizar/decidir", { que, ...campos }, h`<button class="${clase}">${texto}</button>`);
 
@@ -17,44 +19,66 @@ export function avisoVersion(a, idioma) {
 <div class="fila"><a class="boton claro" href="/actualizar">${t.verQueTrae}</a>${decidir("despues", t.luego, "texto", { ruta: "/" })}</div></section>`;
 }
 
-// What it looked like and what it will look like, when the version has pictures.
-const fotos = (x, idioma) => {
-  const hay = CUALES.filter((cual) => x[idioma][cual]);
-  return hay.length ? h`<div class="fotos">${hay.map((cual) => h`<figure><img src="/actualizar/foto?version=${x.version}&cual=${cual}" alt="${x[idioma][cual]}" width="960" height="600" loading="lazy"><figcaption><strong>${TEXTOS[idioma].version.foto[cual]}</strong> ${x[idioma][cual]}</figcaption></figure>`)}</div>` : "";
-};
-
-const dia = (cuando, idioma) => fecha(cuando.slice(0, 10), idioma);
-const cuantas = (lista, idioma) => lista.reduce((n, x) => n + (x[idioma].funciones?.length ?? 0), 0);
-
 // A version from a list without its features still says what it changed.
-function funciones(x, idioma, t) {
-  const suyas = x[idioma].funciones;
-  if (!suyas?.length) return h`<ul class="pasos-lista">${x[idioma].cambios.map((c) => h`<li>${c}</li>`)}</ul>`;
-  return h`<ul class="funciones">${suyas.map((f) => h`<li><div><strong>${f.nombre}</strong><p>${f.mejora}</p><p class="suave chica">${x.tiene ? t.comoSeUsa : t.comoSeUsara} ${f.uso}</p></div>${x.tiene && f.ruta && h`<a class="boton claro" href="${f.ruta}" aria-label="${t.abrir}: ${f.nombre}">${t.abrir}</a>`}</li>`)}</ul>`;
+const queHace = (x, idioma) => x[idioma].funciones ?? [{ nombre: x[idioma].titulo, mejora: x[idioma].cambios.join(" "), uso: "", ruta: "", area: "negocio" }];
+const cosas = (lista, idioma) => lista.flatMap((x) => queHace(x, idioma));
+
+const mejoras = (lista) => h`<ul class="mejoras">${lista.map((f) => h`<li><strong>${f.nombre}</strong>${f.mejora && h`<p>${f.mejora}</p>`}</li>`)}</ul>`;
+
+// What it will look like, from the newest version that has pictures.
+function fotos(faltan, idioma, t) {
+  const x = faltan.find((v) => CUALES.some((cual) => v[idioma][cual]));
+  if (!x) return "";
+  return h`<details><summary>${t.verFotos}</summary><div class="fotos">${CUALES.filter((cual) => x[idioma][cual]).map((cual) => h`<figure><img src="/actualizar/foto?version=${x.version}&cual=${cual}" alt="${x[idioma][cual]}" width="960" height="600" loading="lazy"><figcaption><strong>${t.foto[cual]}</strong> ${x[idioma][cual]}</figcaption></figure>`)}</div></details>`;
 }
 
-const faltante = (x, idioma, t) =>
-  h`<article class="tarjeta"><div class="renglon"><h3>${x[idioma].titulo}</h3><span class="ficha-tipo ${x.estado}">${t.estados[x.estado]}</span></div><p class="suave chica">${x.version} · ${fecha(x.fecha, idioma)} · ${t.tipos[x.tipo]}</p>${funciones(x, idioma, t)}${fotos(x, idioma)}<p class="suave chica">${t.datos[x.datos]}</p></article>`;
+function loNuevo(a, faltan, idioma, t) {
+  const [nuevas, saltadas] = [faltan.filter((x) => x.estado !== "saltada"), faltan.filter((x) => x.estado === "saltada")];
+  return h`<section class="tarjeta novedad">${nuevas.length > 0 && mejoras(cosas(nuevas, idioma))}
+${saltadas.length > 0 && h`${nuevas.length > 0 && h`<h2>${t.dijisteNo}</h2>`}${mejoras(cosas(saltadas, idioma))}`}
+${fotos(faltan, idioma, t)}
+<div class="fila"><a class="boton" href="/actualizar?ver=poner">${t.loQuiero}</a>${!a.saltada && !a.despues && h`${decidir("despues", t.luego, "claro")}${decidir("saltar", t.noGracias, "texto", { version: a.ultima })}`}</div>
+<p class="suave">${a.saltada ? t.quedoNo : a.despues ? t.quedoLuego : t.nadaCambia}</p></section>`;
+}
 
-const instalada = (x, idioma, t, abierta) =>
-  h`<details class="tarjeta tengo"${abierta && h([" open"])}><summary><strong>${x[idioma].titulo}</strong><span class="suave chica">${x.version} · ${t.cuantas(cuantas([x], idioma))} · ${x.desde ? t.desde(dia(x.desde, idioma)) : t.incluida}${x.saltadaEl && ` · ${t.saltaste(dia(x.saltadaEl, idioma))}`}</span></summary><div>${funciones(x, idioma, t)}${fotos(x, idioma)}</div></details>`;
+// What the office already does, by area, closed and starting with the basics, so the page stays short.
+function yaHace(tengo, idioma, t) {
+  const todas = cosas(tengo.toReversed(), idioma);
+  const nombre = { ...Object.fromEntries(AREAS.map((x) => [x, TEXTOS[idioma].areas[x].nombre])), ...t.grupos };
+  const grupos = GRUPOS.map((area) => [area, todas.filter((f) => (GRUPOS.includes(f.area) ? f.area : "negocio") === area)]).filter(([, lista]) => lista.length);
+  return h`<section class="pila corta-lista"><h2>${t.yaHace(todas.length)}</h2><p class="suave">${t.tocaParte}</p>${grupos.map(([area, lista]) => h`<details class="tarjeta parte de-${area}"><summary><span class="icono">${dibujo(area)}</span><strong>${nombre[area]}</strong></summary><ul>${lista.map((f) => h`<li>${f.ruta ? h`<a href="${f.ruta}"><strong>${f.nombre}</strong></a>` : h`<strong>${f.nombre}</strong>`}<p class="suave">${f.uso}</p></li>`)}</ul></details>`)}</section>`;
+}
 
-function instalar(a, idioma, t) {
+const dia = (cuando, idioma) => fecha(cuando.slice(0, 10), idioma);
+
+const buscar = (t, clase) => forma("/actualizar/buscar", {}, h`<button class="${clase}">${t.buscar}</button>`);
+
+function masOpciones(a, hayAlgo, idioma, t) {
+  const estado = (x) => (x.tiene ? (x.desde ? t.desde(dia(x.desde, idioma)) : t.laTienes) : t.estados[x.estado]);
+  return h`<details class="mas"><summary>${t.masOpciones}</summary><div class="pila"><p>${t.tienes(a.actual)}</p>${a.historia.length > 0 && h`<ul class="historial">${a.historia.map((x) => h`<li><span>${x.version}</span><span>${estado(x)}${x.tiene && x.saltadaEl && ` ${t.saltaste(dia(x.saltadaEl, idioma))}`}</span></li>`)}</ul>`}
+<p class="suave">${t.avisosTexto}</p><div class="fila">${hayAlgo && buscar(t, "claro")}${a.avisar ? decidir("callar", t.callar, "claro") : decidir("avisar", t.encender, "claro")}</div></div></details>`;
+}
+
+// Three steps on a page of their own, each with one button.
+function poner(a, idioma, t) {
+  const c = TEXTOS[idioma];
   const frase = t.frase(a.ultima);
-  return h`<div><section class="pila"><h2>${t.instalar}</h2>${a.nuevas.length > 1 && h`<p>${t.unaBasta(a.ultima)}</p>`}<ol class="pasos-lista amplia"><li><p>${t.paso1}</p><p><a class="boton claro" href="/copia" download>${TEXTOS[idioma].descargar}</a></p></li><li><p>${t.paso2}</p><p class="frase"><code>${frase}</code><button class="claro" type="button" data-copiar="${frase}" data-listo="${TEXTOS[idioma].copiado}">${TEXTOS[idioma].copiar}</button></p></li><li><p>${t.paso3}</p></li></ol></section>
-<section class="pila"><h2>${t.otra}</h2>${a.saltada || a.despues ? h`<p>${a.saltada ? t.laSaltaste : t.loDejaste}</p><div class="fila">${decidir("avisar", t.avisarOtra, "claro")}</div>` : h`<p class="suave">${t.otraTexto}</p><div class="fila">${decidir("despues", t.despues, "claro")}${decidir("saltar", t.saltar, "claro", { version: a.ultima })}</div>`}</section></div>`;
+  const paso = (n, titulo, texto, boton) => h`<li class="tarjeta paso-clave"><b class="numero" aria-hidden="true">${n}</b><div class="pila"><h2>${titulo}</h2><p>${texto}</p>${boton}</div></li>`;
+  return h`<p class="volver-atras"><a href="/actualizar">← ${t.volver}</a></p><div class="cabeza banda"><div><h1>${t.ponerlo}</h1><p class="suave">${t.ponerloTexto}</p></div></div>
+<ol class="guia-clave corta-clave">${paso(1, ...t.pasos[0], h`<p><a class="boton" href="/copia" download>${c.descargar}</a></p>`)}
+${paso(2, ...t.pasos[1], h`<p><button type="button" data-copiar="${frase}" data-listo="${c.copiado}">${t.copiarMensaje}</button></p><details><summary>${t.verMensaje}</summary><p class="frase"><code>${frase}</code></p></details>`)}
+${paso(3, ...t.pasos[2], h`<p><a class="boton" href="https://chatgpt.com" target="_blank" rel="noopener noreferrer">${t.abrirChat}</a></p>`)}</ol>
+<p class="corta-clave">${t.tranquilo}</p>`;
 }
 
 export function paginaActualizar({ idioma, a, ver }) {
   const t = TEXTOS[idioma].version;
+  if (ver === "poner" && a.ultima) return poner(a, idioma, t);
   const [faltan, tengo] = [a.historia.filter((x) => !x.tiene), a.historia.filter((x) => x.tiene)];
-  const n = { faltan: cuantas(faltan, idioma), tengo: cuantas(tengo, idioma) };
-  const elegido = VER.includes(ver) ? ver : "todas";
-  const total = { todas: n.faltan + n.tengo, ...n };
-  const titulo = n.faltan ? t.teFaltan(n.faltan) : a.ultima ? t.titulo(a.ultima) : t.alDia;
-  return h`<div class="cabeza banda"><div><h1>${titulo}</h1><p class="suave">${t.tienes(a.actual)} ${n.tengo > 0 && t.conFunciones(n.tengo)}</p></div>${forma("/actualizar/buscar", {}, h`<button class="boton">${t.buscar}</button>`)}</div>
-${total.todas > 0 && h`<nav class="filtros" aria-label="${t.filtrar}">${VER.map((v) => h`<a href="/actualizar${v !== "todas" && `?ver=${v}`}"${v === elegido && h([' aria-current="page"'])}>${t.filtros[v]} (${total[v]})</a>`)}</nav>`}
-${elegido !== "tengo" && (faltan.length ? h`<div class="dos"><section class="pila"><h2>${t.loQueFalta}</h2><p class="suave">${t.nadaCambia}</p>${faltan.map((x) => faltante(x, idioma, t))}</section>${instalar(a, idioma, t)}</div>` : h`<section class="pila"><h2>${t.loQueFalta}</h2><p>${tengo.length ? t.nadaFalta : t.sinLista}</p></section>`)}
-${elegido !== "faltan" && tengo.length > 0 && h`<section class="pila corta-lista"><h2>${t.loQueTengo}</h2><p class="suave">${t.tocaVersion}</p>${tengo.map((x, i) => instalada(x, idioma, t, i === 0 || elegido === "tengo"))}</section>`}
-<section class="pila"><h2>${t.avisos}</h2><p class="suave">${t.avisosTexto}</p><div class="fila">${a.avisar ? decidir("callar", t.callar, "claro") : decidir("avisar", t.encender, "claro")}</div></section>`;
+  const n = cosas(faltan, idioma).length;
+  const texto = n ? (a.nuevas.some((x) => x.tipo === "importante") ? t.importante : "") : tengo.length ? t.nadaFalta : t.sinLista;
+  return h`<div class="cabeza banda"><div><h1>${n ? (a.saltada ? t.puedesAgregar(n) : t.hayCosas(n)) : tengo.length ? t.alDia : t.seccion}</h1>${texto && h`<p class="suave">${texto}</p>`}</div>${!n && buscar(t, "boton")}</div>
+${n > 0 && loNuevo(a, faltan, idioma, t)}
+${tengo.length > 0 && yaHace(tengo, idioma, t)}
+${masOpciones(a, n > 0, idioma, t)}`;
 }
