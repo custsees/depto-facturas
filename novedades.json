@@ -1,0 +1,54 @@
+[
+  {
+    "version": "0.3.0",
+    "fecha": "2026-12-23",
+    "tipo": "novedad",
+    "datos": "agrega",
+    "es": {
+      "titulo": "Tú decides cuándo actualizar",
+      "cambios": [
+        "Tu oficina te avisa cuando hay una versión nueva y te dice qué trae.",
+        "Puedes instalarla, dejarla para después o saltarla.",
+        "Tus colores, nombres y textos van en una carpeta que las actualizaciones no tocan."
+      ]
+    },
+    "en": {
+      "titulo": "You decide when to update",
+      "cambios": [
+        "Your office tells you when there is a new version and what it brings.",
+        "You can install it, leave it for later or skip it.",
+        "Your colors, names and texts go in a folder that updates never touch."
+      ]
+    }
+  },
+  {
+    "version": "0.2.0",
+    "fecha": "2026-12-23",
+    "tipo": "novedad",
+    "datos": "agrega",
+    "es": {
+      "titulo": "Oficina de finanzas con preguntas y tareas",
+      "cambios": [
+        "Una oficina nueva con cinco áreas: facturas, cobros, pagos, cuentas y flujo.",
+        "Haz preguntas y pide tareas en la misma página.",
+        "Lo que espera tu decisión aparece en un solo lugar."
+      ]
+    },
+    "en": {
+      "titulo": "Finance office with questions and tasks",
+      "cambios": [
+        "A new office with five areas: invoices, collections, payments, bills and cash flow.",
+        "Ask questions and give tasks on the same page.",
+        "Whatever needs your decision appears in one place."
+      ]
+    }
+  },
+  {
+    "version": "0.1.0",
+    "fecha": "2026-12-23",
+    "tipo": "novedad",
+    "datos": "agrega",
+    "es": { "titulo": "Primera versión", "cambios": ["Facturas, pagos, recordatorios y los próximos 30 días."] },
+    "en": { "titulo": "First version", "cambios": ["Invoices, payments, reminders and the next 30 days."] }
+  }
+]

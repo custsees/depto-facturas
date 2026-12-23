@@ -8,6 +8,7 @@ import { guardarRecordatorio } from "./datos/recordatorios.js";
 import { crearTarea, leerTarea, leerTareas, terminarTarea } from "./datos/tareas.js";
 import { dinero, hoyEn, sumarDias } from "./dinero.js";
 import { HERRAMIENTAS, REGLAS, ejecutar } from "./herramientas.js";
+import { instruccionesPropias } from "./personalizar.js";
 import { TEXTOS, recordatorio } from "./textos.js";
 
 export const AREAS = ["facturas", "cobros", "pagos", "cuentas", "flujo"];
@@ -63,7 +64,7 @@ ${REGLAS}
 - Haz el trabajo ahora con las herramientas. Si el sitio rechaza guardar por el permiso, dilo en una frase y no lo intentes otra vez.
 - Contesta en menos de 120 palabras, en texto simple: sin Markdown, tablas ni títulos. Para una lista usa una línea por punto, con guion.
 - Los montos van como $1,250.00 y las fechas con palabras, por ejemplo 5 de enero.
-- Termina cuando la respuesta esté completa. No ofrezcas ayuda extra.`;
+- Termina cuando la respuesta esté completa. No ofrezcas ayuda extra.${instruccionesPropias()}`;
 
 const PARA_OPENAI = HERRAMIENTAS.filter((h) => !h.soloChat).map((h) => ({
   type: "function", name: h.name, description: h.description, parameters: h.inputSchema, strict: false,

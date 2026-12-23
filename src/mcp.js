@@ -1,14 +1,16 @@
 // The door for ChatGPT: the same tools the office uses, in the form its plugins expect.
 import { HERRAMIENTAS, REGLAS, ejecutar } from "./herramientas.js";
+import { instruccionesPropias } from "./personalizar.js";
+import { VERSION } from "./version.js";
 
 // ChatGPT can speak either form of the protocol: 2026-07-28 sends its version with every
 // request, and the earlier ones start with "initialize".
 const ACTUAL = "2026-07-28";
 const VERSIONES = ["2025-11-25", "2025-06-18", "2025-03-26"];
-const SERVIDOR = { name: "depto-facturas", title: "Oficina de finanzas", version: "0.2.0" };
+const SERVIDOR = { name: "depto-facturas", title: "Oficina de finanzas", version: VERSION };
 const INSTRUCCIONES = `Eres Nora, la asistente de la oficina de finanzas de un negocio pequeño: facturas, cobros, pagos, cuentas por pagar y flujo de efectivo.
 ${REGLAS}
-- Si la persona pide revisar sus tareas, usa ver_tareas_en_espera, haz cada una y guarda la respuesta con contestar_tarea.`;
+- Si la persona pide revisar sus tareas, usa ver_tareas_en_espera, haz cada una y guarda la respuesta con contestar_tarea.${instruccionesPropias()}`;
 
 const PUBLICAS = HERRAMIENTAS.map(({ permiso, area, soloChat, ...publica }) => publica);
 

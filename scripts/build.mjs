@@ -4,7 +4,7 @@ import { cp, mkdir, rm, writeFile } from "node:fs/promises";
 await rm("dist", { recursive: true, force: true });
 await mkdir("dist/client", { recursive: true });
 await mkdir("dist/.openai", { recursive: true });
-await cp("src", "dist/server", { recursive: true, filter: (ruta) => !/^src[\\/]client/.test(ruta) });
+await cp("src", "dist/server", { recursive: true, filter: (ruta) => !/^src[\\/]client|\.md$/.test(ruta) });
 await cp("src/client", "dist/client", { recursive: true });
 await cp(".openai/hosting.json", "dist/.openai/hosting.json");
 await cp("drizzle", "dist/.openai/drizzle", { recursive: true });

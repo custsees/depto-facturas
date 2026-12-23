@@ -47,12 +47,9 @@ Dile esto a la persona, con tus palabras:
 - Esto lleva cuentas, pero no da consejo de impuestos, legal ni financiero.
 - Cuando quieras empezar, toca **Empezar con mi negocio**. Los ejemplos se quitan solos.
 
-## Actualizar un departamento que ya existe
+## Actualizar una oficina que ya existe
 
-1. Pide a la persona que descargue su copia en **Mi negocio** y confirme que la tiene. No sigas sin eso.
-2. Copia el código nuevo en el mismo proyecto. Conserva `project_id` en `.openai/hosting.json`.
-3. Ejecuta `npm test` y `npm run build`, y publica en el **mismo** sitio. Las tablas nuevas de `drizzle/` se agregan; nunca borres ni cambies las anteriores.
-4. Para volver atrás, publica otra vez la versión anterior del sitio. Si los datos quedaron mal, crea un sitio nuevo y restaura la copia en él.
+No uses esta guía. Sigue [ACTUALIZAR.md](ACTUALIZAR.md), que conserva los datos y los cambios de la persona.
 
 ## Si algo falla
 

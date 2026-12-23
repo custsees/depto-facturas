@@ -1,9 +1,11 @@
 // A full copy of one owner's records, and the way back into an empty department.
 import { calcular } from "../dinero.js";
+import { tablasPropias } from "../personalizar.js";
 import { Aviso } from "./comun.js";
 
 const FORMATO = "depto-facturas";
 const COLUMNAS = {
+  ...tablasPropias(),
   negocio: ["nombre", "idioma", "zona", "dias_pago", "formas_pago", "impuesto_pb", "primer_numero", "saldo_centavos", "saldo_fecha", "saldo_en", "permiso", "es_ejemplo"],
   clientes: ["cliente_id", "clave", "nombre", "idioma", "telefono", "correo", "es_ejemplo"],
   facturas: ["factura_id", "numero", "cliente_id", "emision", "vence", "impuesto_pb", "subtotal_centavos", "impuesto_centavos", "total_centavos", "nota", "estado", "version", "creado_por", "creado", "clave", "es_ejemplo"],
@@ -29,8 +31,8 @@ export async function exportar(db, ownerId) {
 function revisar(copia) {
   const malo = () => new Aviso("copia_invalida");
   if (copia?.formato !== FORMATO || copia.version !== 1 || typeof copia.tablas !== "object" || !copia.tablas) throw malo();
-  // Copies made before the team could take tasks don't have that table.
-  copia.tablas.tareas ??= [];
+  // Copies made before a table existed don't have it.
+  for (const tabla of ["tareas", ...Object.keys(tablasPropias())]) copia.tablas[tabla] ??= [];
   for (const tabla of TABLAS) {
     const filas = copia.tablas[tabla];
     if (!Array.isArray(filas)) throw malo();

@@ -1,3 +1,4 @@
+import { buscarActualizacion, decidirActualizacion, leerActualizacion } from "./datos/actualizaciones.js";
 import { Aviso, leerActividad } from "./datos/comun.js";
 import { MAX_COPIA, exportar, restaurar } from "./datos/copia.js";
 import { cargarEjemplos, quitarEjemplos } from "./datos/ejemplos.js";
@@ -10,13 +11,17 @@ import { leerTarea, leerTareas, quitarTarea } from "./datos/tareas.js";
 import { esZona, hoyEn } from "./dinero.js";
 import { responderMcp } from "./mcp.js";
 import { AREAS, preguntar } from "./nora.js";
+import { paginaActualizar } from "./paginas/actualizar.js";
 import { datosDe, detalle, formulario, impresa, lista } from "./paginas/facturas.js";
 import { flujo } from "./paginas/flujo.js";
 import { h } from "./paginas/html.js";
 import { marco } from "./paginas/marco.js";
 import { bienvenida, miNegocio } from "./paginas/negocio.js";
 import { decisiones, oficina, paginaTareas } from "./paginas/oficina.js";
+import { personalizarTextos } from "./personalizar.js";
 import { AVISOS, TEXTOS, recordatorio } from "./textos.js";
+
+personalizarTextos(TEXTOS);
 
 const CABECERAS = {
   "cache-control": "private, no-store",
@@ -84,7 +89,17 @@ async function leerPendientes(db, ownerId, facturas) {
   return decisiones({ facturas, recordatorios: recordatorios.results, pagos: pagos.results });
 }
 
-async function verOficina(url, db, ownerId, negocio, hoy) {
+// News about versions must never stop the office from opening.
+async function leerNovedad(db, ownerId) {
+  try {
+    return await leerActualizacion(db, ownerId);
+  } catch (error) {
+    console.warn("Sin datos de versiones:", error?.message);
+    return null;
+  }
+}
+
+async function verOficina(url, db, ownerId, negocio, hoy, novedad) {
   const facturas = await listarFacturas(db, ownerId, hoy);
   const [actividad, cuentas, tareas] = [await leerActividad(db, ownerId), await listarCuentas(db, ownerId), await leerTareas(db, ownerId, 40)];
   const [pedida, area] = [idDe(url.searchParams.get("tarea")), url.searchParams.get("area")];
@@ -96,11 +111,12 @@ async function verOficina(url, db, ownerId, negocio, hoy) {
     p: proyectar({ hoy, saldo: await saldoDeHoy(db, ownerId, negocio), facturas, cuentas }),
     tareas: explicadas(tareas, negocio), trabajo: areasActivas(actividad, tareas),
     area: AREAS.includes(area) ? area : null, abierta: abierta?.tarea_id,
+    novedad,
     llega: abierta?.estado === "lista" && AREAS.includes(abierta.area) ? abierta.area : null,
   });
 }
 
-async function ver(url, env, ownerId, negocio, idioma) {
+async function ver(url, env, ownerId, negocio, idioma, ctx) {
   const db = env.DB;
   const t = TEXTOS[idioma];
   const ruta = url.pathname;
@@ -112,7 +128,12 @@ async function ver(url, env, ownerId, negocio, idioma) {
   const hoy = hoyEn(negocio.zona);
 
   if (ruta === "/") {
-    return paginaHtml(marco({ ...base, aqui: "inicio", titulo: t.departamento, llena: true, cuerpo: await verOficina(url, db, ownerId, negocio, hoy) }));
+    const novedad = await leerNovedad(db, ownerId);
+    // Once a day and after answering, so the page never waits for it.
+    if (novedad?.toca && ctx?.waitUntil) {
+      ctx.waitUntil(buscarActualizacion(db, ownerId).catch((error) => console.warn("No se revisaron las versiones:", error?.message)));
+    }
+    return paginaHtml(marco({ ...base, aqui: "inicio", titulo: t.departamento, llena: true, cuerpo: await verOficina(url, db, ownerId, negocio, hoy, novedad) }));
   }
   if (ruta === "/tareas") {
     const cuerpo = paginaTareas({ idioma, tareas: explicadas(await leerTareas(db, ownerId), negocio) });
@@ -135,9 +156,12 @@ async function ver(url, env, ownerId, negocio, idioma) {
     const cuerpo = miNegocio({ idioma, negocio, actividad: await leerActividad(db, ownerId), conectado: Boolean(env.OPENAI_API_KEY) });
     return paginaHtml(marco({ ...base, aqui: "negocio", titulo: t.miNegocio, cuerpo }));
   }
+  if (ruta === "/actualizar") {
+    return paginaHtml(marco({ ...base, aqui: "negocio", titulo: t.version.seccion, cuerpo: paginaActualizar({ idioma, a: await leerActualizacion(db, ownerId) }) }));
+  }
   if (ruta === "/copia") {
     return new Response(JSON.stringify(await exportar(db, ownerId)), {
-      headers: { ...CABECERAS, "content-type": "application/json", "content-disposition": `attachment; filename="facturas-y-cobros-${hoy}.json"` },
+      headers: { ...CABECERAS, "content-type": "application/json", "content-disposition": `attachment; filename="oficina-de-finanzas-${hoy}.json"` },
     });
   }
   const partes = /^\/factura\/(\d{1,9})(\/editar|\/imprimir)?$/.exec(ruta);
@@ -211,6 +235,17 @@ async function hacer(ruta, d, env, ownerId, negocio) {
     case "/permiso":
       await cambiarPermiso(db, ownerId, negocio, uno("permiso"));
       return ["/negocio", "negocio"];
+    case "/actualizar/buscar":
+      try {
+        await buscarActualizacion(db, ownerId);
+      } catch (error) {
+        console.warn("No se revisaron las versiones:", error?.message);
+        throw new Aviso("sin_versiones", 502);
+      }
+      return ["/actualizar", "version_revisada"];
+    case "/actualizar/decidir":
+      await decidirActualizacion(db, ownerId, uno("que"), uno("version"));
+      return [volver("/actualizar"), "version_decidida"];
     case "/saldo":
       await guardarSaldo(db, ownerId, negocio, uno("saldo"));
       return ["/flujo", "saldo"];
@@ -282,12 +317,12 @@ async function explicar(error, { url, d, env, db, ownerId, negocio, idioma }) {
     console.error("Error al explicar", otro?.message);
   }
   const factura = idDe(d?.get("factura"));
-  const destino = factura ? `/factura/${factura}` : ruta.startsWith("/cuenta") || ruta === "/saldo" ? "/flujo" : "/";
+  const destino = factura ? `/factura/${factura}` : ruta.startsWith("/cuenta") || ruta === "/saldo" ? "/flujo" : ruta.startsWith("/actualizar") ? "/actualizar" : "/";
   return mostrar(h`<p style="margin-top:1.5rem"><a class="boton" href="${destino}">${t.volver}</a></p>`);
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     // ChatGPT Sites adds this header after sign-in. Without it nobody sees any record.
     const ownerId = request.headers.get("oai-authenticated-user-id");
@@ -301,7 +336,7 @@ export default {
     try {
       estado.negocio = await leerNegocio(db, ownerId);
       if (estado.negocio) estado.idioma = estado.negocio.idioma;
-      if (request.method === "GET" || request.method === "HEAD") return await ver(url, env, ownerId, estado.negocio, estado.idioma);
+      if (request.method === "GET" || request.method === "HEAD") return await ver(url, env, ownerId, estado.negocio, estado.idioma, ctx);
       if (request.method !== "POST") throw new Aviso("no_encontrado", 405);
       if (!vieneDeEstaPagina(request, url)) throw new Aviso("origen", 403);
       // Read with a limit of its own, because the size header can be missing.

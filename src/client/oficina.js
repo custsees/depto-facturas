@@ -104,7 +104,10 @@ export function crearOficina({ lienzo, marco, etiquetas, datos, quieta, oscura, 
     poner(oficina, new BoxGeometry(0.03, 0.006, LARGO - 0.7), raya, lado * PASO, -0.017, 0).castShadow = false;
   }
 
-  const mesas = Object.entries(MESAS).map(([area, { lugar, color, piso, piel, lado }], i) => {
+  const mesas = Object.entries(MESAS).map(([area, { lugar, color: original, piso: claro, piel, lado }], i) => {
+    // The owner can choose the color of each area. The floor follows it.
+    const color = datos.colores?.[area] ?? original;
+    const piso = datos.colores?.[area] ? new Color(color).lerp(new Color("#ffffff"), 0.72) : claro;
     const grupo = new Group();
     grupo.position.set(lugar[0] * PASO, 0, lugar[1] * PASO);
     grupo.userData.area = area;

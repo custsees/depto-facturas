@@ -1,7 +1,9 @@
 // The office: the five desks, what waits for the person, and the box to ask Nora.
 import { dinero, sumarDias } from "../dinero.js";
 import { AREAS, EN_INICIO, RAPIDAS } from "../nora.js";
+import { coloresPropios } from "../personalizar.js";
 import { TEXTOS, fechaCorta } from "../textos.js";
+import { avisoVersion } from "./actualizar.js";
 import { forma, h, oculto } from "./html.js";
 
 const AREA_DE = { factura: "facturas", recordatorio: "cobros", pago: "pagos" };
@@ -105,7 +107,7 @@ function escritorios({ idioma, t, hoy, facturas, pendientes, mes, p, cuentas, tr
   return { lista, debe: suma(abiertas), vencido: suma(vencidas), vencidas: vencidas.length };
 }
 
-export function oficina({ idioma, hoy, facturas, pendientes, mes, p, cuentas, tareas, trabajo, area, abierta, clave, llega }) {
+export function oficina({ idioma, hoy, facturas, pendientes, mes, p, cuentas, tareas, trabajo, area, abierta, clave, llega, novedad }) {
   const t = TEXTOS[idioma];
   const e = escritorios({ idioma, t, hoy, facturas, pendientes, mes, p, cuentas, trabajo });
   const mio = e.lista.find((x) => x.area === area);
@@ -113,7 +115,7 @@ export function oficina({ idioma, hoy, facturas, pendientes, mes, p, cuentas, ta
   const quien = area ? t.areas[area].quien : "Nora";
   const escena = {
     etiqueta: e.debe ? t.teDeben : t.nadaDeben, monto: dinero(e.debe, idioma), vencidas: e.vencidas, dias: p.dias.map((d) => d.saldo),
-    areas: e.lista.map((x) => ({ area: x.area, estado: x.estado, paraTi: x.paraTi })), elegida: area, llega,
+    areas: e.lista.map((x) => ({ area: x.area, estado: x.estado, paraTi: x.paraTi })), elegida: area, llega, colores: coloresPropios(),
   };
   const conversacion = abierta ? tareas.filter((x) => x.tarea_id <= abierta).slice(0, 4).reverse() : [];
   return h`<div class="edificio" data-oficina="${JSON.stringify(escena)}">
@@ -124,7 +126,7 @@ export function oficina({ idioma, hoy, facturas, pendientes, mes, p, cuentas, ta
 <div class="charla" id="charla">${conversacion.length > 0 && h`<div class="conversacion"><div class="charla-tope"><strong>${t.hablarCon(quien)}</strong><span class="fila"><a href="/tareas">${t.masTareas}</a><a href="${ruta}" data-suave>${t.cerrar}</a></span></div><ul data-charla aria-live="polite">${conversacion.map((x) => tarea(x, idioma, { ruta }))}</ul></div>`}
 ${!conversacion.length && !area && h`<div class="fichas">${EN_INICIO.map((r) => pregunta(r, t, { ruta }))}</div>`}
 <form class="caja" method="post" action="/preguntar" data-pensando="${t.trabajando}">${oculto("clave", clave)}${oculto("ruta", ruta)}${oculto("area", area ?? "nora")}<label><span>${t.hablarCon(quien)}</span><textarea name="texto" rows="1" maxlength="600" required placeholder="${t.hablarEj}"></textarea></label><button>${t.enviar}</button></form></div></section>
-<aside class="lado" id="lado">${mio ? panelArea(area, { idioma, t, datos: mio.datos, pendientes, estado: mio.estado, ruta }) : h`<h2>${t.decision}${pendientes.length > 0 && h` <b class="cuenta">${pendientes.length}</b>`}</h2>${pendientes.length ? h`<ul class="tarjetas">${pendientes.map((d) => decision(d, idioma, ruta))}</ul>` : h`<p class="suave">${t.decisionVacio}</p>`}`}</aside></div>`;
+<aside class="lado" id="lado">${mio ? panelArea(area, { idioma, t, datos: mio.datos, pendientes, estado: mio.estado, ruta }) : h`<h2>${t.decision}${pendientes.length > 0 && h` <b class="cuenta">${pendientes.length}</b>`}</h2>${pendientes.length ? h`<ul class="tarjetas">${pendientes.map((d) => decision(d, idioma, ruta))}</ul>` : h`<p class="suave">${t.decisionVacio}</p>`}${avisoVersion(novedad, idioma)}`}</aside></div>`;
 }
 
 export function paginaTareas({ idioma, tareas }) {

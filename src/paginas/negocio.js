@@ -2,6 +2,7 @@ import { codigoDe } from "../datos/facturas.js";
 import { PERMISOS, ZONAS } from "../datos/negocio.js";
 import { dinero } from "../dinero.js";
 import { TEXTOS } from "../textos.js";
+import { VERSION } from "../version.js";
 import { forma, h, oculto } from "./html.js";
 
 const RECOMENDADO = {
@@ -62,6 +63,7 @@ export function miNegocio({ idioma, negocio, actividad, conectado, datos }) {
 ${negocio.es_ejemplo ? h`<p>${t.ejemploAviso}</p><div class="fila"><a class="boton" href="/empezar">${t.empezarReal}</a>${forma("/ejemplos/quitar", {}, h`<button class="claro">${t.quitarEjemplos}</button>`)}</div>${forma("/permiso", {}, h`<div class="pila">${campo("permiso", negocio.permiso, t)}<button>${t.guardar}</button></div>`)}` : forma("/negocio/guardar", { idioma }, h`<div class="pila" style="display:grid;gap:1rem">${ids.map((id) => campo(id, valores[id], t))}<div><button>${t.guardar}</button></div></div>`)}</section>
 <div><section class="pila" id="equipo"><h2>${t.equipoIA}</h2>${conectado ? h`<p>${t.iaSi}</p>` : h`<p>${t.iaNo}</p><ol class="pasos-lista">${t.iaPasos.map((paso) => h`<li>${paso}</li>`)}</ol>`}<p class="suave">${t.iaPrivado}</p></section>
 <section class="pila"><h2>${t.copia}</h2><p class="suave">${t.copiaTexto}</p><a class="boton claro" href="/copia" download>${t.descargar}</a></section>
+<section class="pila"><h2>${t.version.seccion}</h2><p class="suave">${t.version.tienes(VERSION)}</p><a class="boton claro" href="/actualizar">${t.version.ver}</a></section>
 <section class="pila"><h2>${t.noPoner}</h2><p class="suave">${t.noPonerTexto}</p></section>
 <section><h2>${t.actividad}</h2>${actividad.length ? h`<ul class="lista">${actividad.slice(0, 15).map((a) => acto(a, idioma, negocio.zona, t))}</ul>` : h`<p class="suave">${t.actividadVacia}</p>`}</section></div></div>`;
 }

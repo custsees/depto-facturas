@@ -2,13 +2,19 @@
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 
+import "./sin-personal.mjs";
 import worker from "../src/index.js";
 
 export const SITIO = "https://prueba.example";
 
-export function crearDb() {
+export const TABLAS_SQL = JSON.parse(readFileSync("drizzle/meta/_journal.json", "utf8")).entries.map((x) => x.tag);
+export const crearTablas = (sqlite, archivos) => {
+  for (const archivo of archivos) sqlite.exec(readFileSync(`drizzle/${archivo}.sql`, "utf8").replaceAll("--> statement-breakpoint", ""));
+};
+
+export function crearDb(archivos = TABLAS_SQL) {
   const sqlite = new DatabaseSync(":memory:");
-  for (const archivo of ["0000_inicio", "0001_tareas"]) sqlite.exec(readFileSync(`drizzle/${archivo}.sql`, "utf8").replaceAll("--> statement-breakpoint", ""));
+  crearTablas(sqlite, archivos);
   const usar = (sql, args) => {
     const results = sqlite.prepare(sql).all(...args);
     const cambia = !/^\s*SELECT/i.test(sql);
@@ -39,10 +45,10 @@ export function crearDb() {
   };
 }
 
-export function crearSitio() {
-  const env = { DB: crearDb() };
-  const ver = async (ruta = "/", usuario = "ana") => {
-    const r = await worker.fetch(new Request(SITIO + ruta, { headers: usuario ? { "oai-authenticated-user-id": usuario } : {} }), env);
+export function crearSitio(db = crearDb()) {
+  const env = { DB: db };
+  const ver = async (ruta = "/", usuario = "ana", ctx) => {
+    const r = await worker.fetch(new Request(SITIO + ruta, { headers: usuario ? { "oai-authenticated-user-id": usuario } : {} }), env, ctx);
     return { status: r.status, destino: r.headers.get("location"), texto: await r.text() };
   };
   const enviar = async (ruta, datos = {}, { usuario = "ana", origen = { origin: SITIO } } = {}) => {

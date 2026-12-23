@@ -40,6 +40,20 @@ On the page, the site's server calls OpenAI's [Responses API](https://developers
 
 The site enforces the level. No tool approves, confirms, sends or deletes anything: only a person can, on the page.
 
+## Updates
+
+The office checks [`novedades.json`](novedades.json) once a day and tells its owner what a new version brings. They can install it, leave it for later, skip it, or turn the notices off. It sends nothing about the business and never installs anything by itself.
+
+To install one, ChatGPT follows [ACTUALIZAR.md](ACTUALIZAR.md). `scripts/actualizar.mjs` compares the version they installed, their copy and the new version. Files only they changed stay, changes that fit together are combined, and ChatGPT asks about the rest. `src/personal/` holds the owner's colors, names, texts and instructions, and an update never touches it.
+
+### Releasing a version
+
+1. Change the number in `src/version.js` and `package.json`, and add an entry at the top of `novedades.json`, in both languages and without technical words. Use `importante` only for errors in money, data or security.
+2. Database changes only add: a new file in `drizzle/`, with a default value for every new column. Never edit a published file. The previous version must keep working with the new tables, because that is how a person goes back.
+3. A big new feature arrives turned off, with a switch in **Mi negocio**.
+4. Before changing the tables again, save a copy from the last version in `test/versiones/` and add it to `PUBLICADAS` in `test/actualizar.test.mjs`.
+5. Run `npm test`, merge, and push the tag `v<version>`. Push the tag before `novedades.json` reaches `main`, because the notice sends people to that tag.
+
 ## Limits
 
 One owner per site, US dollars, one tax rate per invoice. It doesn't take payments, send messages or give tax, legal or financial advice. Don't store card numbers, health details, Social Security numbers or information about children.
