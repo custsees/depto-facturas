@@ -8,7 +8,7 @@ export const SITIO = "https://prueba.example";
 
 export function crearDb() {
   const sqlite = new DatabaseSync(":memory:");
-  sqlite.exec(readFileSync("drizzle/0000_inicio.sql", "utf8").replaceAll("--> statement-breakpoint", ""));
+  for (const archivo of ["0000_inicio", "0001_tareas"]) sqlite.exec(readFileSync(`drizzle/${archivo}.sql`, "utf8").replaceAll("--> statement-breakpoint", ""));
   const usar = (sql, args) => {
     const results = sqlite.prepare(sql).all(...args);
     const cambia = !/^\s*SELECT/i.test(sql);
@@ -62,7 +62,13 @@ export function crearSitio() {
     const texto = result.content[0].text;
     return [texto.startsWith("{") ? JSON.parse(texto) : texto, result.isError];
   };
-  return { env, db: env.DB, ver, enviar, mcp, herramienta };
+  // Asks from the page and returns the saved task and the address it leads to.
+  const pedir = async (datos) => {
+    const r = await enviar("/preguntar", datos);
+    const id = /tarea=(\d+)/.exec(r.destino)?.[1];
+    return { ...r, tarea: id && env.DB.sqlite.prepare("SELECT * FROM tareas WHERE tarea_id = ?").get(id) };
+  };
+  return { env, db: env.DB, pedir, ver, enviar, mcp, herramienta };
 }
 
 export const NEGOCIO = {

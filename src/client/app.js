@@ -21,23 +21,25 @@ addEventListener("pageshow", (evento) => {
   if (evento.persisted) for (const boton of todos("button:disabled")) boton.disabled = false;
 });
 
-for (const boton of todos("[data-copiar]")) {
+async function copiar(boton) {
   const original = boton.textContent;
-  boton.addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(boton.dataset.copiar);
-    } catch {
-      const area = Object.assign(document.createElement("textarea"), { value: boton.dataset.copiar });
-      document.body.append(area);
-      area.select();
-      document.execCommand("copy");
-      area.remove();
-      boton.focus();
-    }
-    boton.textContent = boton.dataset.listo;
-    setTimeout(() => (boton.textContent = original), 2000);
-  });
+  try {
+    await navigator.clipboard.writeText(boton.dataset.copiar);
+  } catch {
+    const area = Object.assign(document.createElement("textarea"), { value: boton.dataset.copiar });
+    document.body.append(area);
+    area.select();
+    document.execCommand("copy");
+    area.remove();
+    boton.focus();
+  }
+  boton.textContent = boton.dataset.listo;
+  setTimeout(() => (boton.textContent = original), 2000);
 }
+document.querySelector("main").addEventListener("click", (evento) => {
+  const boton = evento.target.closest("[data-copiar]");
+  if (boton) copiar(boton);
+});
 
 for (const boton of todos("[data-imprimir]")) {
   boton.hidden = false;
@@ -150,42 +152,141 @@ for (const plano of todos("[data-grafica]")) {
   });
 }
 
-// The 3D office. If it can't load, the page keeps the same information as text.
-for (const figura of todos("[data-oficina]")) {
-  const escena = figura.querySelector(".escena");
-  const mapa = figura.querySelector("[data-mapa]");
-  const puertas = figura.querySelector("[data-puertas]");
-  const texto = figura.querySelector("[data-puerta-texto]");
-  const botones = todos("[data-puerta]", figura);
+// The office changes in place: asking, approving or opening a desk brings the new page and swaps its parts.
+// Without this, every form and link still works as a normal page.
+for (const edificio of todos("[data-oficina]")) {
+  const PARTES = ["cifra", "areas", "charla", "lado"];
+  const quieta = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // On a phone the answer or the desk can be off screen.
+  const angosta = matchMedia("(max-width: 64rem)");
+  const acercar = (id) => angosta.matches && document.getElementById(id).scrollIntoView({ behavior: quieta ? "auto" : "smooth", block: id === "charla" ? "nearest" : "start" });
+  let escena = null;
+  let ocupada = false;
+  // A normal visit, for whatever can't be swapped here.
+  const visitar = (ruta) => {
+    const enlace = Object.assign(document.createElement("a"), { href: ruta });
+    edificio.append(enlace);
+    enlace.click();
+  };
+  const alFinal = () => {
+    const lista = edificio.querySelector("[data-charla]");
+    if (lista) lista.scrollTop = lista.lastElementChild.offsetTop - lista.offsetTop - 12;
+  };
+
+  async function traer(ruta, opciones) {
+    const r = await fetch(ruta, opciones);
+    const { pathname, search, hash } = new URL(r.url, location.href);
+    const pagina = new DOMParser().parseFromString(await r.text(), "text/html");
+    const nueva = pagina.querySelector("[data-oficina]");
+    if (!nueva) {
+      // An approved reminder, for example, continues on its invoice.
+      if (r.redirected || !opciones) return visitar(pathname + search + hash);
+      const problema = pagina.querySelector(".aviso.mal");
+      if (problema) return avisar(problema);
+      return visitar("/");
+    }
+    for (const id of PARTES) document.getElementById(id).replaceWith(pagina.getElementById(id));
+    avisar(pagina.querySelector(".aviso"));
+    escena?.actualizar(JSON.parse(nueva.dataset.oficina));
+    history.pushState(null, "", pathname + search);
+    preparar();
+  }
+  function avisar(aviso) {
+    for (const viejo of todos("main > .aviso")) viejo.remove();
+    if (aviso) edificio.before(aviso);
+  }
+  async function hacer(ruta, opciones) {
+    if (ocupada) return;
+    ocupada = true;
+    try {
+      await traer(ruta, opciones);
+    } catch (error) {
+      console.warn("Se abre la página completa:", error.message);
+      visitar("/");
+    } finally {
+      ocupada = false;
+      escena?.pensar(false);
+    }
+  }
+
+  edificio.addEventListener("click", (evento) => {
+    const enlace = evento.target.closest("a[data-suave]");
+    if (!enlace || evento.metaKey || evento.ctrlKey || evento.shiftKey) return;
+    evento.preventDefault();
+    const aLado = enlace.closest("#areas, #cifra");
+    hacer(enlace.getAttribute("href")).then(() => aLado && acercar("lado"));
+  });
+  edificio.addEventListener("submit", (evento) => {
+    evento.preventDefault();
+    const forma = evento.target;
+    const datos = new URLSearchParams(new FormData(forma));
+    if (ocupada) return;
+    const pregunta = /^\/(preguntar|tarea\/repetir)$/.test(forma.getAttribute("action"));
+    if (pregunta) {
+      mostrarEspera(forma.querySelector("textarea")?.value ?? (datos.has("rapida") ? forma.textContent : ""));
+      escena?.pensar(true);
+    }
+    hacer(forma.getAttribute("action"), { method: "POST", body: datos }).then(() => pregunta && acercar("charla"));
+  });
+  // The question shows at once, while the team works on it.
+  function mostrarEspera(texto) {
+    const charla = document.getElementById("charla");
+    let lista = charla.querySelector("[data-charla]");
+    if (!lista) {
+      const caja = Object.assign(document.createElement("div"), { className: "conversacion" });
+      lista = document.createElement("ul");
+      lista.dataset.charla = "";
+      caja.append(lista);
+      charla.prepend(caja);
+      charla.querySelector(":scope > .fichas")?.remove();
+    }
+    const fila = Object.assign(document.createElement("li"), { className: "tarea" });
+    if (texto.trim()) fila.append(Object.assign(document.createElement("p"), { className: "pide", textContent: texto.trim() }));
+    const dice = Object.assign(document.createElement("div"), { className: "dice de-nora" });
+    dice.setAttribute("role", "status");
+    dice.append(Object.assign(document.createElement("p"), { className: "puntos", textContent: charla.querySelector("[data-pensando]").dataset.pensando }));
+    fila.append(dice);
+    lista.append(fila);
+    alFinal();
+    for (const campo of todos("textarea, button", charla)) campo.disabled = true;
+  }
+  function preparar() {
+    const campo = edificio.querySelector(".caja textarea");
+    const crecer = () => {
+      campo.style.height = "auto";
+      campo.style.height = `${Math.min(campo.scrollHeight, 144)}px`;
+    };
+    campo.addEventListener("input", crecer);
+    campo.addEventListener("keydown", (evento) => {
+      if (evento.key !== "Enter" || evento.shiftKey || evento.isComposing) return;
+      evento.preventDefault();
+      if (campo.value.trim()) campo.form.requestSubmit();
+    });
+    alFinal();
+    escena?.etiquetar();
+  }
+  preparar();
+  addEventListener("popstate", () => edificio.isConnected && location.reload());
+
+  // The 3D office. If it can't load, the desks stay as a list with the same information.
+  const lienzo = edificio.querySelector("canvas");
   import("./oficina.js")
     .then(({ crearOficina }) => {
-      escena.hidden = false;
-      const elegir = (n) => {
-        for (const b of botones) b.setAttribute("aria-pressed", String(b === botones[n]));
-        texto.textContent = `${botones[n].textContent}: ${botones[n].dataset.estado}`;
-        oficina.elegir(n);
-      };
-      const oficina = crearOficina({
-        lienzo: figura.querySelector("canvas"),
-        marco: escena,
-        datos: JSON.parse(figura.dataset.oficina),
-        quieta: matchMedia("(prefers-reduced-motion: reduce)").matches,
-        alElegir: (n) => (puertas.hidden ? n === 0 || mapa.click() : elegir(n)),
+      edificio.classList.add("con3d");
+      lienzo.hidden = false;
+      escena = crearOficina({
+        lienzo,
+        marco: edificio.querySelector(".escena"),
+        etiquetas: () => todos("#areas > li", edificio),
+        datos: JSON.parse(edificio.dataset.oficina),
+        quieta,
+        oscura: matchMedia("(prefers-color-scheme: dark)").matches,
+        alElegir: (area) => edificio.querySelector(`#areas [data-area="${area}"] a`).click(),
       });
-      const etiquetas = [mapa.textContent, mapa.dataset.otro];
-      mapa.hidden = false;
-      mapa.addEventListener("click", () => {
-        const abrir = puertas.hidden;
-        puertas.hidden = !abrir;
-        mapa.setAttribute("aria-expanded", String(abrir));
-        mapa.textContent = etiquetas[abrir ? 1 : 0];
-        oficina.alejar(abrir);
-        if (!abrir) elegir(0);
-      });
-      botones.forEach((boton, n) => boton.addEventListener("click", () => elegir(n)));
     })
     .catch((error) => {
-      escena.hidden = true;
+      edificio.classList.remove("con3d");
+      lienzo.hidden = true;
       console.warn("La oficina 3D no está disponible:", error.message);
     });
 }

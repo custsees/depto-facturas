@@ -1,0 +1,76 @@
+// What the person asks for on the page: questions and tasks, with their answer and what they left saved.
+import { Aviso, cambio, limpiar } from "./comun.js";
+
+export const MAX_TEXTO = 600;
+export const MAX_RESPUESTA = 3000;
+// The site refuses more than this many paid questions a day, besides the limit set at OpenAI.
+export const POR_DIA = 60;
+// If the site stops halfway through, the task shows as failed instead of working forever.
+const ATORADA = 4 * 60_000;
+
+const completar = (fila) => {
+  const atorada = fila.estado === "trabajando" && Date.now() - Date.parse(fila.creado) > ATORADA;
+  return { ...fila, ...(atorada && { estado: "fallo", problema: "ia_ocupada" }), guardados: JSON.parse(fila.guardados) };
+};
+
+// The same form sent twice gives back the first task instead of asking, and paying, again.
+export async function crearTarea(db, ownerId, { area, texto, estado, via, clave = null, ejemplo = 0 }) {
+  const limpio = limpiar(texto, MAX_TEXTO);
+  if (!limpio) throw new Aviso("falta_pregunta");
+  const ahora = new Date();
+  if (via === "openai") {
+    const hoy = await db
+      .prepare("SELECT COUNT(*) AS n FROM tareas WHERE owner_id = ? AND via = 'openai' AND creado > ?")
+      .bind(ownerId, new Date(ahora - 86_400_000).toISOString())
+      .first();
+    if (hoy.n >= POR_DIA) throw new Aviso("muchas_preguntas", 429);
+  }
+  const creada = await db
+    .prepare(
+      `INSERT INTO tareas (owner_id, tarea_id, area, texto, estado, via, creado, clave, es_ejemplo)
+       VALUES (?1, (SELECT COALESCE(MAX(tarea_id), 0) + 1 FROM tareas WHERE owner_id = ?1), ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+       ON CONFLICT (owner_id, clave) DO NOTHING RETURNING tarea_id`,
+    )
+    .bind(ownerId, area, limpio, estado, via, ahora.toISOString(), clave, ejemplo)
+    .first();
+  if (creada) return { id: creada.tarea_id, nueva: true };
+  const anterior = await db.prepare("SELECT tarea_id FROM tareas WHERE owner_id = ? AND clave = ?").bind(ownerId, clave).first();
+  return { id: anterior.tarea_id, nueva: false };
+}
+
+export const terminarTarea = (db, ownerId, id, { area, respuesta = "", problema = "", falta = "", guardados = [] }) =>
+  db
+    .prepare(
+      `UPDATE tareas SET estado = ?, area = ?, respuesta = ?, problema = ?, falta_permiso = ?, guardados = ?, terminado = ?
+       WHERE owner_id = ? AND tarea_id = ? AND estado = 'trabajando'`,
+    )
+    .bind(problema ? "fallo" : "lista", area, respuesta.slice(0, MAX_RESPUESTA), problema, falta, JSON.stringify(guardados), new Date().toISOString(), ownerId, id)
+    .run();
+
+export async function leerTareas(db, ownerId, limite = 60) {
+  const { results } = await db.prepare("SELECT * FROM tareas WHERE owner_id = ? ORDER BY tarea_id DESC LIMIT ?").bind(ownerId, limite).all();
+  return results.map(completar);
+}
+
+export async function leerTarea(db, ownerId, id) {
+  const fila = await db.prepare("SELECT * FROM tareas WHERE owner_id = ? AND tarea_id = ?").bind(ownerId, id).first();
+  if (!fila) throw new Aviso("tarea_no_existe", 404);
+  return completar(fila);
+}
+
+export async function tareasEnEspera(db, ownerId) {
+  const { results } = await db.prepare("SELECT tarea_id, texto FROM tareas WHERE owner_id = ? AND estado = 'espera' ORDER BY tarea_id LIMIT 20").bind(ownerId).all();
+  return results;
+}
+
+export async function contestarTarea(db, ownerId, id, respuesta) {
+  const hecho = await db
+    .prepare("UPDATE tareas SET estado = 'lista', via = 'chatgpt', respuesta = ?, terminado = ? WHERE owner_id = ? AND tarea_id = ? AND estado = 'espera'")
+    .bind(respuesta.trim(), new Date().toISOString(), ownerId, /^\d{1,9}$/.test(id) ? Number(id) : 0)
+    .run();
+  if (!cambio(hecho)) throw new Aviso("tarea_no_existe", 404);
+}
+
+export async function quitarTarea(db, ownerId, id) {
+  await db.prepare("DELETE FROM tareas WHERE owner_id = ? AND tarea_id = ? AND estado != 'trabajando'").bind(ownerId, id).run();
+}

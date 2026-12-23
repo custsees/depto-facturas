@@ -79,6 +79,6 @@ export async function quitarEjemplos(db, ownerId) {
     db
       .prepare("DELETE FROM cuentas_pagadas WHERE owner_id = ?1 AND cuenta_id IN (SELECT cuenta_id FROM cuentas WHERE owner_id = ?1 AND es_ejemplo = 1)")
       .bind(ownerId),
-    ...["actividad", "facturas", "clientes", "cuentas", "negocio"].map(directo),
+    ...["tareas", "actividad", "facturas", "clientes", "cuentas", "negocio"].map(directo),
   ]);
 }

@@ -60,7 +60,8 @@ test("with approval: a proposed payment counts only after the person confirms it
 test("no tool can approve, confirm, void or delete, and wrong fields are refused", async () => {
   await preparar("aprobacion");
   const { tools } = (await s.mcp("tools/list")).cuerpo.result;
-  assert.equal(tools.length, 7);
+  assert.equal(tools.length, 11);
+  assert.ok(tools.every((t) => !("area" in t) && !("soloChat" in t)));
   assert.ok(tools.every((t) => !("permiso" in t) && t.annotations.destructiveHint !== true && !/aprobar|confirmar|anular|borrar|enviar/.test(t.name)));
   assert.equal((await s.mcp("tools/call", { name: "aprobar_factura", arguments: {} })).cuerpo.error.code, -32602);
   assert.equal((await s.herramienta("guardar_borrador_factura", { ...BORRADOR, estado: "aprobada" }))[1], true);

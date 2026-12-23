@@ -87,3 +87,15 @@ export async function quitarPago(db, ownerId, pagoId) {
   if (!cambio(quitado)) throw new Aviso("cambio_mientras", 409);
   return pago.factura_id;
 }
+
+// What was invoiced, received and paid in one month, written as 2026-01.
+export const sumarMes = (db, ownerId, mes) =>
+  db
+    .prepare(
+      `SELECT
+         COALESCE((SELECT SUM(total_centavos) FROM facturas WHERE owner_id = ?1 AND estado = 'aprobada' AND substr(emision, 1, 7) = ?2), 0) AS facturado,
+         COALESCE((SELECT SUM(importe_centavos) FROM pagos WHERE owner_id = ?1 AND estado = 'confirmado' AND substr(fecha, 1, 7) = ?2), 0) AS recibido,
+         COALESCE((SELECT SUM(importe_centavos) FROM cuentas_pagadas WHERE owner_id = ?1 AND substr(fecha, 1, 7) = ?2), 0) AS pagado`,
+    )
+    .bind(ownerId, mes)
+    .first();

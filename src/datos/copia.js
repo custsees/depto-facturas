@@ -13,6 +13,7 @@ const COLUMNAS = {
   cuentas: ["cuenta_id", "nombre", "vence", "dia", "importe_centavos", "repite", "estado", "clave", "es_ejemplo"],
   cuentas_pagadas: ["cuenta_id", "vence", "fecha", "importe_centavos", "creado"],
   actividad: ["actividad_id", "cuando", "quien", "accion", "factura_id", "antes", "despues", "es_ejemplo"],
+  tareas: ["tarea_id", "area", "texto", "estado", "via", "respuesta", "problema", "falta_permiso", "guardados", "creado", "terminado", "clave", "es_ejemplo"],
 };
 const TABLAS = Object.keys(COLUMNAS);
 export const MAX_COPIA = 20_000_000;
@@ -28,6 +29,8 @@ export async function exportar(db, ownerId) {
 function revisar(copia) {
   const malo = () => new Aviso("copia_invalida");
   if (copia?.formato !== FORMATO || copia.version !== 1 || typeof copia.tablas !== "object" || !copia.tablas) throw malo();
+  // Copies made before the team could take tasks don't have that table.
+  copia.tablas.tareas ??= [];
   for (const tabla of TABLAS) {
     const filas = copia.tablas[tabla];
     if (!Array.isArray(filas)) throw malo();
@@ -38,6 +41,13 @@ function revisar(copia) {
   }
   const { negocio, facturas, partidas, pagos } = copia.tablas;
   if (negocio.length !== 1) throw malo();
+  for (const { guardados } of copia.tablas.tareas) {
+    try {
+      if (!JSON.parse(guardados).every((g) => Number.isInteger(g.factura_id))) throw malo();
+    } catch {
+      throw malo();
+    }
+  }
   // The file could have been edited by hand, so the totals must still add up.
   for (const f of facturas) {
     const lineas = partidas.filter((p) => p.factura_id === f.factura_id).map((p) => ({ cantidad: p.cantidad_centesimas, precio: p.precio_centavos }));

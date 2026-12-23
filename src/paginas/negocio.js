@@ -29,7 +29,7 @@ export function bienvenida({ idioma, negocio, datos }) {
   const recomendado = RECOMENDADO[idioma];
   const valores = datos ?? { ...recomendado, nombre: "" };
   const ids = Object.keys(recomendado);
-  return h`<div class="nora"><h1><em>${t.hola}</em></h1><p class="corta" style="margin-top:.75rem">${negocio ? t.bienvenidaReal : t.bienvenida}</p>
+  return h`<div class="nora"><h1>${t.hola}</h1><p class="corta" style="margin-top:.75rem">${negocio ? t.bienvenidaReal : t.bienvenida}</p>
 <form method="post" action="/negocio/guardar" data-pasos="${JSON.stringify(ids.map((_, i) => t.pregunta(i + 1, ids.length)))}">${oculto("idioma", idioma)}
 ${ids.map((id) => h`<div class="paso" data-paso data-recomendado="${recomendado[id]}">${campo(id, valores[id] ?? "", t, !datos)}</div>`)}
 <div class="pasos-pie"><p class="suave" data-cuenta aria-live="polite" hidden></p><div class="fila"><button type="button" class="claro" data-antes hidden>${t.anterior}</button><button type="button" data-despues hidden>${t.siguiente}</button><button data-fin>${t.terminar}</button><button type="button" class="texto" data-nose hidden>${t.noSe}</button></div></div></form>
@@ -54,13 +54,14 @@ function acto(a, idioma, zona, t) {
   return h`<li><p>${t.actos[a.accion] ?? a.accion}${codigo && h` · <a href="/factura/${a.factura_id}">${codigo}</a>`}</p><p class="suave">${t.por[a.quien]} · ${cuando}${(antes || despues) && ` · ${[antes, despues].filter(Boolean).join(" → ")}`}</p></li>`;
 }
 
-export function miNegocio({ idioma, negocio, actividad, datos }) {
+export function miNegocio({ idioma, negocio, actividad, conectado, datos }) {
   const t = TEXTOS[idioma];
   const valores = datos ?? { ...negocio, impuesto: String(negocio.impuesto_pb / 100) };
   const ids = ["nombre", "zona", "dias_pago", "formas_pago", "impuesto", "primer_numero", "permiso"];
   return h`<div class="cabeza"><h1>${t.miNegocio}</h1></div><div class="dos"><section class="pila"><h2>${t.datos}</h2>
 ${negocio.es_ejemplo ? h`<p>${t.ejemploAviso}</p><div class="fila"><a class="boton" href="/empezar">${t.empezarReal}</a>${forma("/ejemplos/quitar", {}, h`<button class="claro">${t.quitarEjemplos}</button>`)}</div>${forma("/permiso", {}, h`<div class="pila">${campo("permiso", negocio.permiso, t)}<button>${t.guardar}</button></div>`)}` : forma("/negocio/guardar", { idioma }, h`<div class="pila" style="display:grid;gap:1rem">${ids.map((id) => campo(id, valores[id], t))}<div><button>${t.guardar}</button></div></div>`)}</section>
-<div><section class="pila"><h2>${t.copia}</h2><p class="suave">${t.copiaTexto}</p><a class="boton claro" href="/copia" download>${t.descargar}</a></section>
+<div><section class="pila" id="equipo"><h2>${t.equipoIA}</h2>${conectado ? h`<p>${t.iaSi}</p>` : h`<p>${t.iaNo}</p><ol class="pasos-lista">${t.iaPasos.map((paso) => h`<li>${paso}</li>`)}</ol>`}<p class="suave">${t.iaPrivado}</p></section>
+<section class="pila"><h2>${t.copia}</h2><p class="suave">${t.copiaTexto}</p><a class="boton claro" href="/copia" download>${t.descargar}</a></section>
 <section class="pila"><h2>${t.noPoner}</h2><p class="suave">${t.noPonerTexto}</p></section>
 <section><h2>${t.actividad}</h2>${actividad.length ? h`<ul class="lista">${actividad.slice(0, 15).map((a) => acto(a, idioma, negocio.zona, t))}</ul>` : h`<p class="suave">${t.actividadVacia}</p>`}</section></div></div>`;
 }

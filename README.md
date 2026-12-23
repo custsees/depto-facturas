@@ -1,6 +1,6 @@
-# Facturas y cobros
+# Oficina de finanzas
 
-A private department for [ChatGPT Sites](https://learn.chatgpt.com/docs/sites) that helps a small business see who owes it money and what is coming. In Spanish and English. By [Nuestra Oferta](https://nuestraoferta.com).
+A private finance office for [ChatGPT Sites](https://learn.chatgpt.com/docs/sites) that helps a small business see who owes it money and what is coming. In Spanish and English. By [Nuestra Oferta](https://nuestraoferta.com).
 
 **Para instalarlo**, abre [chatgpt.com](https://chatgpt.com) en el navegador de tu computadora y pega esta línea en un chat nuevo. Necesitas ChatGPT Plus o un plan superior.
 
@@ -10,14 +10,27 @@ A private department for [ChatGPT Sites](https://learn.chatgpt.com/docs/sites) t
 
 ## What it does
 
-- **Invoices:** drafts, exact totals, automatic numbers, and a page to print or save as PDF in the customer's language.
-- **Payments:** full or partial. A payment can't exceed the balance, and a mistake is voided, never erased.
-- **Reminders:** in the customer's language. The person approves each one and sends it from their own WhatsApp or email.
-- **Next 30 days:** money expected in and out. Overdue invoices stay apart, because nobody knows when they will be paid.
-- **The office:** a 3D map where the papers, folders and lights come from real records.
-- **Backup:** one file with everything, which restores into an empty department.
+One page shows a 3D finance office with five areas around Nora, who coordinates it. Tap an area to see its numbers and what it can do.
 
-## What the ChatGPT assistant can do
+- **Invoices:** drafts, exact totals, automatic numbers, and a page to print or save as PDF in the customer's language.
+- **Collections:** who owes, since when, and reminders in the customer's language. The person approves each one and sends it from their own WhatsApp or email.
+- **Payments:** full or partial. A payment can't exceed the balance, and a mistake is voided, never erased.
+- **Bills:** what the business has to pay and when, including the ones that repeat.
+- **Cash flow:** money expected in and out over the next 30 days. Overdue invoices stay apart, because nobody knows when they will be paid.
+
+Everything that waits for a decision appears under **Te necesita**. One backup file holds everything and restores into an empty office.
+
+## Questions and tasks
+
+| Way | Needs | Cost |
+| --- | --- | --- |
+| One-tap questions | Nothing. The site calculates the answer | None |
+| Free questions and tasks, on the page | The owner's OpenAI key, saved as the secret `OPENAI_API_KEY` | Billed by OpenAI by use |
+| Tasks from a ChatGPT chat | The site's plugin, installed in ChatGPT | Included in the plan |
+
+On the page, the site's server calls OpenAI's [Responses API](https://developers.openai.com/api/docs/guides/migrate-to-responses) with `store: false`. The question, recent answers and the records it needs go to OpenAI. The key never reaches the browser. The site stops at 60 of these questions a day. Set a hard spending limit at OpenAI too. Without a key, free questions wait under **Tareas** until ChatGPT answers them.
+
+## What the team can do
 
 | Level the person chooses | Reads | Saves drafts | Proposes payments |
 | --- | --- | --- | --- |
@@ -46,12 +59,14 @@ It needs Node.js 22.13 or newer and has no packages to install.
 | `src/datos/` | Database queries and the rules about money |
 | `src/paginas/` | The pages |
 | `src/textos.js` | Every text, in both languages |
-| `src/mcp.js` | The assistant's tools and limits |
+| `src/herramientas.js` | What the assistants can do, and their limits |
+| `src/nora.js` | Answers questions and tasks: one-tap, or with OpenAI |
+| `src/mcp.js` | The same tools, for ChatGPT |
 | `src/client/` | What runs in the browser, including the 3D office |
 | `drizzle/` | The tables |
 
-`src/client/three.js` holds only the parts of three.js 0.188.0 that the office uses. To rebuild it, export the names that `oficina.js` imports from an entry file and run `esbuild entry.js --bundle --minify --format=esm --legal-comments=inline`.
+`src/client/three.js` holds only the parts of three.js 0.188.0 that the office uses. To rebuild it, export the names that `oficina.js` imports (`RoundedBoxGeometry` comes from `three/examples/jsm/geometries/RoundedBoxGeometry.js`) from an entry file and run `esbuild entry.js --bundle --minify --format=esm --legal-comments=inline`.
 
 ## License
 
-[MIT](LICENSE). The licenses of three.js and the Instrument Serif font are in [LICENCIAS.md](LICENCIAS.md).
+[MIT](LICENSE). The licenses of three.js and the Figtree font are in [LICENCIAS.md](LICENCIAS.md).

@@ -3,23 +3,25 @@ import { MAX_COPIA, exportar, restaurar } from "./datos/copia.js";
 import { cargarEjemplos, quitarEjemplos } from "./datos/ejemplos.js";
 import { anularFactura, aprobarFactura, crearBorrador, descartarFactura, editarBorrador, leerFactura, listarClientes, listarFacturas } from "./datos/facturas.js";
 import { agregarCuenta, listarCuentas, pagarCuenta, proyectar, quitarCuenta, saldoDeHoy } from "./datos/flujo.js";
-import { cambiarIdioma, cambiarPermiso, guardarNegocio, guardarSaldo, leerNegocio } from "./datos/negocio.js";
-import { confirmarPago, quitarPago, registrarPago } from "./datos/pagos.js";
+import { PERMISOS, cambiarIdioma, cambiarPermiso, guardarNegocio, guardarSaldo, leerNegocio } from "./datos/negocio.js";
+import { confirmarPago, quitarPago, registrarPago, sumarMes } from "./datos/pagos.js";
 import { aprobarRecordatorio, guardarRecordatorio, marcarEnviado, rechazarRecordatorio } from "./datos/recordatorios.js";
+import { leerTarea, leerTareas, quitarTarea } from "./datos/tareas.js";
 import { esZona, hoyEn } from "./dinero.js";
 import { responderMcp } from "./mcp.js";
+import { AREAS, preguntar } from "./nora.js";
 import { datosDe, detalle, formulario, impresa, lista } from "./paginas/facturas.js";
 import { flujo } from "./paginas/flujo.js";
 import { h } from "./paginas/html.js";
-import { decisiones, inicio } from "./paginas/inicio.js";
 import { marco } from "./paginas/marco.js";
 import { bienvenida, miNegocio } from "./paginas/negocio.js";
-import { TEXTOS, recordatorio } from "./textos.js";
+import { decisiones, oficina, paginaTareas } from "./paginas/oficina.js";
+import { AVISOS, TEXTOS, recordatorio } from "./textos.js";
 
 const CABECERAS = {
   "cache-control": "private, no-store",
   "content-security-policy":
-    "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src data:; img-src data:; form-action 'self'; base-uri 'none'",
+    "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src data:; img-src data:; connect-src 'self'; form-action 'self'; base-uri 'none'",
   "referrer-policy": "same-origin",
   "x-content-type-options": "nosniff",
 };
@@ -54,16 +56,25 @@ function datosFactura(d) {
   };
 }
 
-// The agents' state comes from real records: something of theirs waits, they acted minutes ago, or neither.
-function estadoAgentes(pendientes, actividad) {
-  const hace = (acciones) =>
-    actividad.some((a) => a.quien === "asistente" && acciones.test(a.accion) && Date.now() - Date.parse(a.cuando) < RECIENTE);
-  const estado = (espera, acciones) => ({ estado: espera ? "espera" : hace(acciones) ? "trabajo" : "libre" });
-  return [
-    estado(pendientes.some((d) => d.tipo === "factura"), /^factura/),
-    estado(pendientes.some((d) => d.tipo !== "factura"), /^(pago|recordatorio)/),
-  ];
+// A desk "worked recently" only if its tasks or the assistant's records say so.
+const HIZO = { facturas: /^factura/, cobros: /^recordatorio/, pagos: /^pago/ };
+function areasActivas(actividad, tareas) {
+  const reciente = (cuando) => cuando && Date.now() - Date.parse(cuando) < RECIENTE;
+  return new Set(
+    AREAS.filter(
+      (area) =>
+        tareas.some((x) => x.area === area && x.estado === "lista" && reciente(x.terminado)) ||
+        actividad.some((a) => a.quien === "asistente" && HIZO[area]?.test(a.accion) && reciente(a.cuando)),
+    ),
+  );
 }
+
+// Each task with its problem in words, and without asking again for a level the person already chose.
+const explicadas = (tareas, { idioma, permiso }) => tareas.map((x) => ({
+  ...x,
+  aviso: AVISOS[idioma][x.problema] ?? AVISOS[idioma].error,
+  falta_permiso: PERMISOS.indexOf(x.falta_permiso) > PERMISOS.indexOf(permiso) ? x.falta_permiso : null,
+}));
 
 async function leerPendientes(db, ownerId, facturas) {
   const [recordatorios, pagos] = await db.batch([
@@ -73,7 +84,24 @@ async function leerPendientes(db, ownerId, facturas) {
   return decisiones({ facturas, recordatorios: recordatorios.results, pagos: pagos.results });
 }
 
-async function ver(url, db, ownerId, negocio, idioma) {
+async function verOficina(url, db, ownerId, negocio, hoy) {
+  const facturas = await listarFacturas(db, ownerId, hoy);
+  const [actividad, cuentas, tareas] = [await leerActividad(db, ownerId), await listarCuentas(db, ownerId), await leerTareas(db, ownerId, 40)];
+  const [pedida, area] = [idDe(url.searchParams.get("tarea")), url.searchParams.get("area")];
+  const abierta = tareas.find((x) => x.tarea_id === pedida);
+  return oficina({
+    idioma: negocio.idioma, hoy, facturas, cuentas, clave: crypto.randomUUID(),
+    pendientes: await leerPendientes(db, ownerId, facturas),
+    mes: await sumarMes(db, ownerId, hoy.slice(0, 7)),
+    p: proyectar({ hoy, saldo: await saldoDeHoy(db, ownerId, negocio), facturas, cuentas }),
+    tareas: explicadas(tareas, negocio), trabajo: areasActivas(actividad, tareas),
+    area: AREAS.includes(area) ? area : null, abierta: abierta?.tarea_id,
+    llega: abierta?.estado === "lista" && AREAS.includes(abierta.area) ? abierta.area : null,
+  });
+}
+
+async function ver(url, env, ownerId, negocio, idioma) {
+  const db = env.DB;
   const t = TEXTOS[idioma];
   const ruta = url.pathname;
   const base = { negocio, idioma, ruta: rutaPropia(ruta), hecho: url.searchParams.get("hecho"), problema: url.searchParams.get("problema") };
@@ -84,10 +112,11 @@ async function ver(url, db, ownerId, negocio, idioma) {
   const hoy = hoyEn(negocio.zona);
 
   if (ruta === "/") {
-    const [facturas, actividad] = [await listarFacturas(db, ownerId, hoy), await leerActividad(db, ownerId)];
-    const pendientes = await leerPendientes(db, ownerId, facturas);
-    const cuerpo = inicio({ idioma, negocio, hoy, facturas, pendientes, agentes: estadoAgentes(pendientes, actividad), movio: Boolean(base.hecho) });
-    return paginaHtml(marco({ ...base, aqui: "inicio", titulo: t.departamento, cuerpo }));
+    return paginaHtml(marco({ ...base, aqui: "inicio", titulo: t.departamento, llena: true, cuerpo: await verOficina(url, db, ownerId, negocio, hoy) }));
+  }
+  if (ruta === "/tareas") {
+    const cuerpo = paginaTareas({ idioma, tareas: explicadas(await leerTareas(db, ownerId), negocio) });
+    return paginaHtml(marco({ ...base, aqui: "tareas", titulo: t.tareas, cuerpo }));
   }
   if (ruta === "/facturas") {
     const cuerpo = lista({ idioma, facturas: await listarFacturas(db, ownerId, hoy), ver: url.searchParams.get("ver"), para: url.searchParams.get("para") });
@@ -103,7 +132,7 @@ async function ver(url, db, ownerId, negocio, idioma) {
     return paginaHtml(marco({ ...base, aqui: "flujo", titulo: t.flujo, cuerpo: flujo({ idioma, negocio, p, cuentas, hoy, clave: crypto.randomUUID() }) }));
   }
   if (ruta === "/negocio") {
-    const cuerpo = miNegocio({ idioma, negocio, actividad: await leerActividad(db, ownerId) });
+    const cuerpo = miNegocio({ idioma, negocio, actividad: await leerActividad(db, ownerId), conectado: Boolean(env.OPENAI_API_KEY) });
     return paginaHtml(marco({ ...base, aqui: "negocio", titulo: t.miNegocio, cuerpo }));
   }
   if (ruta === "/copia") {
@@ -128,7 +157,8 @@ async function ver(url, db, ownerId, negocio, idioma) {
 }
 
 // Each action returns where to go next and which confirmation to show.
-async function hacer(ruta, d, db, ownerId, negocio) {
+async function hacer(ruta, d, env, ownerId, negocio) {
+  const db = env.DB;
   const uno = (nombre) => String(d.get(nombre) ?? "").trim();
   const id = (nombre) => idDe(uno(nombre));
   const objeto = () => Object.fromEntries([...d.keys()].map((n) => [n, uno(n)]));
@@ -157,6 +187,24 @@ async function hacer(ruta, d, db, ownerId, negocio) {
   const hoy = hoyEn(negocio.zona);
 
   switch (ruta) {
+    case "/preguntar": {
+      const id = await preguntar(env, db, ownerId, negocio, { texto: uno("texto"), cual: uno("rapida"), area: uno("area"), clave: uno("clave") || null });
+      return [conAviso(volver("/"), "tarea", id)];
+    }
+    case "/tarea/repetir": {
+      const anterior = await leerTarea(db, ownerId, id("tarea"));
+      // The person allows the level this task asked for, never a lower one than they have.
+      if (PERMISOS.indexOf(uno("permitir")) > PERMISOS.indexOf(negocio.permiso)) {
+        await cambiarPermiso(db, ownerId, negocio, uno("permitir"));
+        negocio.permiso = uno("permitir");
+      }
+      const nueva = await preguntar(env, db, ownerId, negocio, { texto: anterior.texto, area: anterior.area });
+      const destino = volver("/");
+      return [destino.startsWith("/tareas") ? destino : conAviso(destino, "tarea", nueva)];
+    }
+    case "/tarea/quitar":
+      await quitarTarea(db, ownerId, id("tarea"));
+      return ["/tareas", "tarea_quitada"];
     case "/ejemplos/quitar":
       await quitarEjemplos(db, ownerId);
       return ["/", "sin_ejemplos"];
@@ -213,7 +261,7 @@ async function hacer(ruta, d, db, ownerId, negocio) {
 }
 
 // Where a person lands when an action could not be done.
-async function explicar(error, { url, d, db, ownerId, negocio, idioma }) {
+async function explicar(error, { url, d, env, db, ownerId, negocio, idioma }) {
   if (!(error instanceof Aviso)) console.error("Error en", url.pathname, error?.message);
   const problema = error instanceof Aviso ? error.codigo : "error";
   const status = error instanceof Aviso ? error.status : 500;
@@ -228,7 +276,7 @@ async function explicar(error, { url, d, db, ownerId, negocio, idioma }) {
     if (d && ruta === "/negocio/guardar") {
       const datos = Object.fromEntries([...d.entries()].map(([n, v]) => [n, String(v)]));
       const propio = negocio && !negocio.es_ejemplo;
-      return mostrar(propio ? miNegocio({ idioma, negocio, actividad: await leerActividad(db, ownerId), datos }) : bienvenida({ idioma, negocio, datos }));
+      return mostrar(propio ? miNegocio({ idioma, negocio, actividad: await leerActividad(db, ownerId), conectado: Boolean(env.OPENAI_API_KEY), datos }) : bienvenida({ idioma, negocio, datos }));
     }
   } catch (otro) {
     console.error("Error al explicar", otro?.message);
@@ -249,11 +297,11 @@ export default {
     const db = env.DB;
     if (url.pathname === "/mcp") return responderMcp(request, db, ownerId);
 
-    const estado = { url, db, ownerId, negocio: null, idioma: url.searchParams.get("lang") === "en" ? "en" : "es" };
+    const estado = { url, env, db, ownerId, negocio: null, idioma: url.searchParams.get("lang") === "en" ? "en" : "es" };
     try {
       estado.negocio = await leerNegocio(db, ownerId);
       if (estado.negocio) estado.idioma = estado.negocio.idioma;
-      if (request.method === "GET" || request.method === "HEAD") return await ver(url, db, ownerId, estado.negocio, estado.idioma);
+      if (request.method === "GET" || request.method === "HEAD") return await ver(url, env, ownerId, estado.negocio, estado.idioma);
       if (request.method !== "POST") throw new Aviso("no_encontrado", 405);
       if (!vieneDeEstaPagina(request, url)) throw new Aviso("origen", 403);
       // Read with a limit of its own, because the size header can be missing.
@@ -261,7 +309,7 @@ export default {
       if (bytes.byteLength > (url.pathname === "/restaurar" ? MAX_COPIA : MAX_FORMULARIO)) throw new Aviso("archivo_grande", 413);
       estado.d = await new Response(bytes, { headers: { "content-type": request.headers.get("content-type") ?? "" } }).formData();
       if (!estado.negocio && estado.d.get("idioma") === "en") estado.idioma = "en";
-      const [destino, hecho] = await hacer(url.pathname, estado.d, db, ownerId, estado.negocio);
+      const [destino, hecho] = await hacer(url.pathname, estado.d, env, ownerId, estado.negocio);
       return ir(hecho ? conAviso(destino, "hecho", hecho) : destino);
     } catch (error) {
       return explicar(error, estado);
