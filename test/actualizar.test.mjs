@@ -35,11 +35,15 @@ test("the tables only grow: nothing is deleted, renamed or rewritten", () => {
 });
 
 // Which tables each published version had. A new release adds its line and its copy in test/versiones/.
-const PUBLICADAS = { "0.1.0": ["0000_inicio"], "0.2.0": ["0000_inicio", "0001_tareas"] };
+const PUBLICADAS = { "0.1.0": ["0000_inicio"], "0.2.0": ["0000_inicio", "0001_tareas"], "0.3.0": ["0000_inicio", "0001_tareas", "0002_actualizaciones", "0003_preferencias"] };
 for (const [version, tablas] of Object.entries(PUBLICADAS)) {
   test(`an office on ${version} updates with every record in place`, async () => {
     const copia = leerJson(`test/versiones/${version}.json`);
     const db = crearDb(tablas);
+    // An office that already uses the notices and the page color keeps working too.
+    if (tablas.includes("0003_preferencias")) {
+      db.sqlite.exec("INSERT INTO actualizaciones (owner_id, revisado) VALUES ('ana', '2026-12-23T00:00:00.000Z'); INSERT INTO preferencias (owner_id, tema) VALUES ('ana', 'oscuro')");
+    }
     for (const [tabla, filas] of Object.entries(copia.tablas)) {
       for (const fila of filas) {
         const columnas = Object.keys(fila);

@@ -1,0 +1,234 @@
+{
+ "formato": "depto-facturas",
+ "version": 1,
+ "creado": "2026-12-23T17:18:33.288Z",
+ "tablas": {
+  "negocio": [
+   {
+    "nombre": "Taller Demo",
+    "idioma": "es",
+    "zona": "America/Chicago",
+    "dias_pago": 15,
+    "formas_pago": "Zelle",
+    "impuesto_pb": 0,
+    "primer_numero": 1,
+    "saldo_centavos": 100000,
+    "saldo_fecha": "2026-12-23",
+    "saldo_en": "2026-12-23T16:34:31.584Z",
+    "permiso": "aprobacion",
+    "es_ejemplo": 0
+   }
+  ],
+  "clientes": [
+   {
+    "cliente_id": 1,
+    "clave": "carlos demo",
+    "nombre": "Carlos Demo",
+    "idioma": "es",
+    "telefono": "5550100000",
+    "correo": "",
+    "es_ejemplo": 0
+   },
+   {
+    "cliente_id": 2,
+    "clave": "rosa demo",
+    "nombre": "Rosa Demo",
+    "idioma": "en",
+    "telefono": "",
+    "correo": "",
+    "es_ejemplo": 0
+   }
+  ],
+  "facturas": [
+   {
+    "factura_id": 2,
+    "numero": null,
+    "cliente_id": 2,
+    "emision": "2026-01-05",
+    "vence": "2026-01-20",
+    "impuesto_pb": 0,
+    "subtotal_centavos": 10000,
+    "impuesto_centavos": 0,
+    "total_centavos": 10000,
+    "nota": "Gate <b>4</b>",
+    "estado": "borrador",
+    "version": 1,
+    "creado_por": "persona",
+    "creado": "2026-12-23T16:34:31.595Z",
+    "clave": null,
+    "es_ejemplo": 0
+   },
+   {
+    "factura_id": 1,
+    "numero": 1,
+    "cliente_id": 1,
+    "emision": "2026-01-05",
+    "vence": "2026-01-20",
+    "impuesto_pb": 825,
+    "subtotal_centavos": 34550,
+    "impuesto_centavos": 2850,
+    "total_centavos": 37400,
+    "nota": "",
+    "estado": "aprobada",
+    "version": 2,
+    "creado_por": "persona",
+    "creado": "2026-12-23T16:34:31.586Z",
+    "clave": null,
+    "es_ejemplo": 0
+   }
+  ],
+  "partidas": [
+   {
+    "factura_id": 1,
+    "linea": 1,
+    "descripcion": "Trabajo",
+    "cantidad_centesimas": 200,
+    "precio_centavos": 15000,
+    "importe_centavos": 30000
+   },
+   {
+    "factura_id": 1,
+    "linea": 2,
+    "descripcion": "Material",
+    "cantidad_centesimas": 100,
+    "precio_centavos": 4550,
+    "importe_centavos": 4550
+   },
+   {
+    "factura_id": 2,
+    "linea": 1,
+    "descripcion": "Trabajo",
+    "cantidad_centesimas": 100,
+    "precio_centavos": 10000,
+    "importe_centavos": 10000
+   }
+  ],
+  "pagos": [
+   {
+    "pago_id": 1,
+    "factura_id": 1,
+    "fecha": "2026-02-01",
+    "importe_centavos": 10000,
+    "metodo": "Zelle",
+    "estado": "confirmado",
+    "creado_por": "persona",
+    "creado": "2026-12-23T16:34:31.589Z",
+    "clave": null
+   }
+  ],
+  "recordatorios": [
+   {
+    "recordatorio_id": 1,
+    "factura_id": 1,
+    "texto": "Hola, Carlos Demo:\n\nLe recordamos que la factura F-001 venció el 20 de enero de 2026. El saldo que falta es de $274.00.\n\nPuede pagar con: Zelle.\n\nSi ya hizo el pago, muchas gracias y no tome en cuenta este mensaje.\n\nTaller Demo",
+    "estado": "pendiente",
+    "version": 1,
+    "creado_por": "persona",
+    "creado": "2026-12-23T16:34:31.594Z"
+   }
+  ],
+  "cuentas": [
+   {
+    "cuenta_id": 1,
+    "nombre": "Renta",
+    "vence": "2026-12-28",
+    "dia": 28,
+    "importe_centavos": 90000,
+    "repite": "mes",
+    "estado": "pendiente",
+    "clave": null,
+    "es_ejemplo": 0
+   }
+  ],
+  "cuentas_pagadas": [],
+  "actividad": [
+   {
+    "actividad_id": 1,
+    "cuando": "2026-12-23T16:34:31.584Z",
+    "quien": "persona",
+    "accion": "negocio",
+    "factura_id": null,
+    "antes": "",
+    "despues": "aprobacion",
+    "es_ejemplo": 0
+   },
+   {
+    "actividad_id": 2,
+    "cuando": "2026-12-23T16:34:31.586Z",
+    "quien": "persona",
+    "accion": "factura_creada",
+    "factura_id": 1,
+    "antes": "",
+    "despues": "37400",
+    "es_ejemplo": 0
+   },
+   {
+    "actividad_id": 3,
+    "cuando": "2026-12-23T16:34:31.588Z",
+    "quien": "persona",
+    "accion": "factura_aprobada",
+    "factura_id": 1,
+    "antes": "borrador",
+    "despues": "aprobada",
+    "es_ejemplo": 0
+   },
+   {
+    "actividad_id": 4,
+    "cuando": "2026-12-23T16:34:31.589Z",
+    "quien": "persona",
+    "accion": "pago_registrado",
+    "factura_id": 1,
+    "antes": "",
+    "despues": "10000",
+    "es_ejemplo": 0
+   },
+   {
+    "actividad_id": 5,
+    "cuando": "2026-12-23T16:34:31.594Z",
+    "quien": "persona",
+    "accion": "recordatorio_guardado",
+    "factura_id": 1,
+    "antes": "",
+    "despues": "",
+    "es_ejemplo": 0
+   },
+   {
+    "actividad_id": 6,
+    "cuando": "2026-12-23T16:34:31.595Z",
+    "quien": "persona",
+    "accion": "factura_creada",
+    "factura_id": 2,
+    "antes": "",
+    "despues": "10000",
+    "es_ejemplo": 0
+   },
+   {
+    "actividad_id": 7,
+    "cuando": "2026-12-23T16:34:31.596Z",
+    "quien": "persona",
+    "accion": "cuenta_agregada",
+    "factura_id": null,
+    "antes": "",
+    "despues": "Renta · 90000",
+    "es_ejemplo": 0
+   }
+  ],
+  "tareas": [
+   {
+    "tarea_id": 1,
+    "area": "nora",
+    "texto": "Redacta un recordatorio más formal",
+    "estado": "espera",
+    "via": "chatgpt",
+    "respuesta": "",
+    "problema": "",
+    "falta_permiso": "",
+    "guardados": "[]",
+    "creado": "2026-12-23T16:34:31.598Z",
+    "terminado": null,
+    "clave": null,
+    "es_ejemplo": 0
+   }
+  ]
+ }
+}

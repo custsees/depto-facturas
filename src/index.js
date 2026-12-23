@@ -1,4 +1,4 @@
-import { buscarActualizacion, decidirActualizacion, leerActualizacion } from "./datos/actualizaciones.js";
+import { buscarActualizacion, decidirActualizacion, leerActualizacion, leerFoto } from "./datos/actualizaciones.js";
 import { Aviso, leerActividad } from "./datos/comun.js";
 import { MAX_COPIA, exportar, restaurar } from "./datos/copia.js";
 import { cargarEjemplos, quitarEjemplos } from "./datos/ejemplos.js";
@@ -6,7 +6,7 @@ import { anularFactura, aprobarFactura, crearBorrador, descartarFactura, editarB
 import { agregarCuenta, listarCuentas, pagarCuenta, proyectar, quitarCuenta, saldoDeHoy } from "./datos/flujo.js";
 import { PERMISOS, cambiarIdioma, cambiarPermiso, guardarNegocio, guardarSaldo, leerNegocio } from "./datos/negocio.js";
 import { confirmarPago, quitarPago, registrarPago } from "./datos/pagos.js";
-import { guardarTema, leerTema } from "./datos/preferencias.js";
+import { guardarDireccion, guardarTema, leerPreferencias } from "./datos/preferencias.js";
 import { aprobarRecordatorio, guardarRecordatorio, marcarEnviado, rechazarRecordatorio } from "./datos/recordatorios.js";
 import { leerTarea, leerTareas, quitarTarea } from "./datos/tareas.js";
 import { esZona, hoyEn } from "./dinero.js";
@@ -28,7 +28,7 @@ personalizarTextos(TEXTOS);
 const CABECERAS = {
   "cache-control": "private, no-store",
   "content-security-policy":
-    "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src data:; img-src data:; connect-src 'self'; form-action 'self'; base-uri 'none'",
+    "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src data:; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'",
   "referrer-policy": "same-origin",
   "x-content-type-options": "nosniff",
 };
@@ -132,6 +132,11 @@ async function ver(url, env, ownerId, negocio, idioma, tema, ctx) {
   }
   if (ruta === "/actualizar") {
     return paginaHtml(marco({ ...base, aqui: "negocio", titulo: t.version.seccion, cuerpo: paginaActualizar({ idioma, a: await leerActualizacion(db, ownerId) }) }));
+  }
+  if (ruta === "/actualizar/foto") {
+    const foto = await leerFoto(url.searchParams.get("version"), url.searchParams.get("cual"), idioma);
+    if (!foto) throw new Aviso("no_encontrado", 404);
+    return new Response(foto, { headers: { ...CABECERAS, "content-type": "image/webp", "cache-control": "private, max-age=86400" } });
   }
   if (ruta === "/copia") {
     return new Response(JSON.stringify(await exportar(db, ownerId)), {
@@ -305,16 +310,22 @@ export default {
       return new Response(`${TEXTOS.es.sinSesion}\n${TEXTOS.en.sinSesion}`, { status: 401, headers: { ...CABECERAS, "content-type": "text/plain; charset=utf-8" } });
     }
     const db = env.DB;
-    if (url.pathname === "/mcp") return responderMcp(request, db, ownerId);
+    if (url.pathname === "/mcp") return responderMcp(request, db, ownerId, ctx);
 
     const estado = { url, env, db, ownerId, negocio: null, tema: "", idioma: url.searchParams.get("lang") === "en" ? "en" : "es" };
     try {
       estado.negocio = await leerNegocio(db, ownerId);
       if (estado.negocio) estado.idioma = estado.negocio.idioma;
-      estado.tema = await sinDetener(() => leerTema(db, ownerId), "el color de la página") ?? "";
+      const preferencias = await sinDetener(() => leerPreferencias(db, ownerId), "las preferencias");
+      estado.tema = preferencias?.tema ?? "";
       if (request.method === "GET" || request.method === "HEAD") return await ver(url, env, ownerId, estado.negocio, estado.idioma, estado.tema, ctx);
       if (request.method !== "POST") throw new Aviso("no_encontrado", 405);
       if (!vieneDeEstaPagina(request, url)) throw new Aviso("origen", 403);
+      // Sites may serve the page through an internal address, so the browser's own is the one to remember.
+      const direccion = request.headers.get("origin") ?? "";
+      if (preferencias && direccion !== preferencias.direccion && /^https:\/\/[a-z0-9.-]+$/.test(direccion)) {
+        await sinDetener(() => guardarDireccion(db, ownerId, direccion), "la dirección");
+      }
       // Read with a limit of its own, because the size header can be missing.
       const bytes = await request.arrayBuffer();
       if (bytes.byteLength > (url.pathname === "/restaurar" ? MAX_COPIA : MAX_FORMULARIO)) throw new Aviso("archivo_grande", 413);

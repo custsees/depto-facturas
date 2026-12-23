@@ -1,5 +1,35 @@
 [
   {
+    "version": "0.4.0",
+    "fecha": "2026-12-23",
+    "tipo": "novedad",
+    "datos": "agrega",
+    "es": {
+      "titulo": "Tu chat de ChatGPT te cuenta lo nuevo, con fotos",
+      "cambios": [
+        "Cuando preguntas por tu oficina en ChatGPT, primero te contesta y luego te avisa si hay una versión nueva. Una vez por semana como máximo.",
+        "Si quieres verla, te muestra una tarjeta con fotos de antes y ahora.",
+        "Puedes empezar la actualización en el mismo chat. Te pide permiso antes de publicar.",
+        "Si la dejas para después o la saltas, no insiste.",
+        "La página Versiones de tu oficina también muestra las fotos."
+      ],
+      "antes": "Tenías que entrar en tu oficina para enterarte.",
+      "despues": "Tu chat te lo muestra en una tarjeta."
+    },
+    "en": {
+      "titulo": "Your ChatGPT chat tells you what's new, with pictures",
+      "cambios": [
+        "When you ask about your office in ChatGPT, it answers first and then tells you if there is a new version. Once a week at most.",
+        "If you want to see it, it shows you a card with before and after pictures.",
+        "You can start the update in the same chat. It asks for your permission before publishing.",
+        "If you leave it for later or skip it, it doesn't insist.",
+        "The Versions page in your office shows the pictures too."
+      ],
+      "antes": "You had to open your office to find out.",
+      "despues": "Your chat shows you in a card."
+    }
+  },
+  {
     "version": "0.3.0",
     "fecha": "2026-12-23",
     "tipo": "novedad",
@@ -13,7 +43,9 @@
         "Tu oficina te avisa cuando hay una versión nueva y te dice qué trae.",
         "Puedes instalarla, dejarla para después o saltarla.",
         "Tus colores, nombres y textos van en una carpeta que las actualizaciones no tocan."
-      ]
+      ],
+      "antes": "Colores suaves, y sin tu día.",
+      "despues": "Un color fuerte para cada área, y tu día arriba."
     },
     "en": {
       "titulo": "A color for each area, your day, and you decide when to update",
@@ -24,7 +56,9 @@
         "Your office tells you when there is a new version and what it brings.",
         "You can install it, leave it for later or skip it.",
         "Your colors, names and texts go in a folder that updates never touch."
-      ]
+      ],
+      "antes": "Soft colors, and no list for today.",
+      "despues": "A strong color for each area, and your day at the top."
     }
   },
   {

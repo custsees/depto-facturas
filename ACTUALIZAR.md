@@ -8,6 +8,12 @@ Tres reglas que no cambian:
 - **Sus cambios son suyos.** No reemplaces nada que la persona cambió sin preguntarle.
 - **Ella decide.** No publiques sin un sí claro. Puede detenerse en cualquier paso y su oficina sigue igual.
 
+La persona puede llegar desde el chat donde preguntó por su oficina. Sigue ahí mismo. Si en ese chat no puedes usar Sites, pide que escriba `@Sites` y repita que quiere actualizar. Si tampoco funciona, dale esta línea para pegarla en un chat nuevo de https://chatgpt.com, en su navegador, y no sigas aquí:
+
+```text
+@Sites Abre https://github.com/custsees/depto-facturas y sigue ACTUALIZAR.md para pasar mi Oficina de finanzas a la versión nueva.
+```
+
 ## 1. Encontrar su oficina
 
 1. Abre el sitio de la persona en Sites con su código. Si tiene más de uno parecido, pregunta cuál es. No crees un sitio nuevo.
@@ -35,7 +41,8 @@ Volver a una versión anterior en Sites recupera el código, **no los datos**. P
    ```
 
 3. Explica en pocas frases qué trae la versión, según `novedades.json`, y qué cambios de la persona se conservan. `src/personal/MIS-CAMBIOS.md` dice por qué los hizo.
-4. Pregunta si quiere seguir.
+4. Si esa versión tiene fotos (`antes` o `despues` en `novedades.json`), da también la dirección para verlas: `https://github.com/custsees/depto-facturas/tree/fotos/<versión nueva>`.
+5. Pregunta si quiere seguir.
 
 Si aparece **FALTA DECIDIR**, pregunta por cada archivo, sin hablar de archivos ni de código. Di qué hace su cambio, qué hace el nuevo y qué recomiendas:
 

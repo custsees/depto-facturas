@@ -7,10 +7,11 @@ const OSCURO =
 // The page follows the device until the person picks white or black. Paper is always white.
 export const porTema = (claro, oscuro) =>
   `${claro && `:root{${claro}}`}${oscuro && `@media(prefers-color-scheme:dark){:root:not([data-tema=claro]){${oscuro}}}:root[data-tema=oscuro]{${oscuro}}`}`;
+export const COLORES_DE_PAGINA = porTema(CLARO, OSCURO);
 const COLORES = ["facturas", "cobros", "pagos", "cuentas", "flujo", "nora"].map((area) => `.de-${area}{--c:var(--${area});--en:var(--en-${area})}`).join("");
 
 export const ESTILO = `
-${porTema(CLARO, OSCURO)}@media print{:root:root{${CLARO}}}
+${COLORES_DE_PAGINA}@media print{:root:root{${CLARO}}}
 ${COLORES}.de-negocio{--c:var(--tinta);--en:var(--papel)}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--papel);color:var(--tinta);font:1.0625rem/1.5 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%}
@@ -70,6 +71,7 @@ code{font:.9375rem ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 .acto{display:flex;gap:.8rem;align-items:flex-start}.frases{display:grid;gap:.6rem}
 .pila-botones{display:grid;gap:.5rem;margin-top:.6rem}
 .version .marca-area{color:var(--sobre);background:var(--boton)}.ficha-tipo{align-self:start;font-size:.8125rem;font-weight:600;padding:.1rem .55rem;border-radius:1rem;background:var(--tenue)}.ficha-tipo.importante{background:var(--alerta);color:var(--hoja)}.amplia{gap:1.25rem}.amplia p+p{margin-top:.6rem}article .pasos-lista{list-style:disc;margin:.6rem 0}
+.fotos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.75rem;margin-top:.9rem}.fotos img{display:block;width:100%;height:auto;border:1px solid var(--linea);border-radius:.6rem;background:var(--tenue)}.fotos figcaption{margin-top:.35rem;font-size:.875rem}
 .pasos-lista{list-style:decimal;padding-left:1.3rem;display:grid;gap:.4rem}
 @media(min-width:64rem){.llena{height:100dvh;display:flex;flex-direction:column}.llena main{flex:1;min-height:36rem;display:flex;flex-direction:column}.edificio{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 23.5rem}
 .sala{overflow:hidden}.cifra{position:absolute;z-index:2;left:.5rem;top:.25rem}.sala .escena{flex:1;min-height:0}.sala:not(.x) .escena{height:auto}.lado{overflow:auto;border-left:1px solid var(--linea);padding:1.25rem}.edificio:not(.con3d) .escena{padding-top:6rem;overflow:auto}

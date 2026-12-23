@@ -18,7 +18,7 @@ El código ya está terminado. **Cópialo tal como está. No lo escribas de nuev
 
 Empieza solo cuando la Parte 1 funcione. No tiene costo extra: la persona pide trabajo desde un chat y lo aprueba en su página.
 
-1. El sitio ya responde como servidor MCP en `/mcp`, con doce herramientas. `.openai/hosting.json` ya lo declara. Si Sites todavía no creó el plugin, complétalo según sus instrucciones actuales y publica otra vez.
+1. El sitio ya responde como servidor MCP en `/mcp`, con catorce herramientas y una tarjeta. `.openai/hosting.json` ya lo declara. Si Sites todavía no creó el plugin, complétalo según sus instrucciones actuales y publica otra vez.
 2. Muestra la tarjeta del plugin y pide a la persona que toque **Install**. Si Sites responde que ya está instalado, díselo y sigue.
 3. Pide a la persona que abra **Mi negocio** en el sitio, elija **Borradores** y guarde. Al principio el equipo solo puede leer, y solo la persona puede cambiarlo.
 4. Pide a la persona que abra un chat nuevo, escriba `@`, elija **Oficina de finanzas** y envíe: *Prepara un recordatorio amable para la factura EJ-003 y guárdalo.*

@@ -1,10 +1,12 @@
 // What the assistants can do with this department's records. The team on the page and ChatGPT use the same
 // list. Approving, confirming and voiding are not here: only a person does those, with a button.
+import { buscarActualizacion, decidirActualizacion, leerActualizacion, tocaContar } from "./datos/actualizaciones.js";
 import { Aviso } from "./datos/comun.js";
 import { buscarFactura, crearBorrador, editarBorrador, leerFactura, listarFacturas } from "./datos/facturas.js";
 import { listarCuentas, proyectar, saldoDeHoy } from "./datos/flujo.js";
 import { PERMISOS, leerNegocio } from "./datos/negocio.js";
 import { proponerPago, sumarMes } from "./datos/pagos.js";
+import { leerPreferencias } from "./datos/preferencias.js";
 import { MAX_RECORDATORIO, guardarRecordatorio } from "./datos/recordatorios.js";
 import { MAX_RESPUESTA, contestarTarea, tareasEnEspera } from "./datos/tareas.js";
 import { dinero, hoyEn, sumarDias } from "./dinero.js";
@@ -110,12 +112,46 @@ export const HERRAMIENTAS = [
     description: "Escribe en la página la respuesta de una tarea en espera, después de hacerla con las demás herramientas.",
     inputSchema: esquema({ tarea: texto("Número de la tarea, por ejemplo 12", 9), respuesta: texto("Respuesta corta para la persona", MAX_RESPUESTA, { minLength: 1 }) }, ["tarea", "respuesta"]),
   },
+  {
+    name: "ver_novedades", area: "nora", title: "Ver qué hay de nuevo", permiso: "lectura", annotations: LEER, soloChat: true, tarjeta: true,
+    description: "Muestra qué trae la versión nueva de la oficina, con fotos de antes y ahora en una tarjeta, y cómo actualizar. Úsala solo si la persona quiere verlo o pregunta por versiones o novedades.",
+    inputSchema: esquema({ idioma: { type: "string", enum: ["es", "en"], description: "Idioma en que habla la persona" } }),
+  },
+  {
+    name: "decidir_version", area: "nora", title: "Dejar o saltar una versión", permiso: "lectura", annotations: { ...PREPARAR, idempotentHint: true }, soloChat: true,
+    description: "Guarda lo que la persona decidió sobre la versión nueva: recordarla en una semana o saltarla. No instala nada.",
+    inputSchema: esquema({ que: { type: "string", enum: ["despues", "saltar"] }, version: texto("Versión de la que se habló, por ejemplo 1.2.0", 14) }, ["que", "version"]),
+  },
 ];
 
 const fila = (f) => ({
   factura: f.codigo, cliente: f.cliente, idioma_cliente: f.cliente_idioma, estado: f.situacion, fecha: f.emision, vence: f.vence,
   total: dinero(f.total_centavos), pagado: dinero(f.pagado), saldo: dinero(f.saldo),
 });
+
+// What a version brings, for a chat: the newest one, or the installed one when there is nothing newer.
+async function contarNovedades(db, ownerId, idioma) {
+  let a = await leerActualizacion(db, ownerId);
+  if (a.toca || !(a.ultima || a.instalada)) {
+    await buscarActualizacion(db, ownerId).catch((error) => console.warn("No se revisaron las versiones:", error?.message));
+    a = await leerActualizacion(db, ownerId);
+  }
+  const x = a.nuevas[0] ?? a.instalada;
+  if (!x) throw new Aviso("sin_versiones");
+  await tocaContar(db, ownerId);
+  const { direccion } = await leerPreferencias(db, ownerId);
+  const t = TEXTOS[idioma].version;
+  return {
+    idioma, al_dia: !a.ultima, version_instalada: a.actual, version: x.version, tipo: x.tipo, ...x[idioma], tus_datos: t.datos[x.datos],
+    tambien_trae: a.nuevas.slice(1).map((y) => y[idioma].titulo), pagina: direccion ? `${direccion}/actualizar` : "",
+    siguiente: a.ultima
+      ? "Explica en pocas líneas qué trae. La tarjeta ya muestra las fotos y los botones. Da la dirección de la página, si la hay, y pregunta si quiere actualizar, dejarlo para después o saltarla."
+      : "La persona ya tiene esta versión. Cuéntale en pocas líneas qué trae.",
+    ...(a.ultima && {
+      si_dice_que_si: `Sigue en este mismo chat la guía https://github.com/custsees/depto-facturas/blob/main/ACTUALIZAR.md. Primero la persona descarga su copia, luego comparas sus cambios, y preguntas otra vez antes de publicar. Si no puedes usar Sites en este chat, pide que pegue esta línea en uno nuevo: ${t.frase(x.version)}`,
+    }),
+  };
+}
 
 async function usar(nombre, args, db, ownerId, negocio) {
   const hoy = hoyEn(negocio.zona);
@@ -180,6 +216,14 @@ async function usar(nombre, args, db, ownerId, negocio) {
     case "contestar_tarea":
       await contestarTarea(db, ownerId, args.tarea, args.respuesta);
       return { guardado: true, siguiente: "La persona ya puede leerla en la página." };
+    case "ver_novedades":
+      return contarNovedades(db, ownerId, args.idioma ?? negocio.idioma);
+    case "decidir_version": {
+      const { nuevas } = await leerActualizacion(db, ownerId);
+      if (!nuevas.some((x) => x.version === args.version)) throw new Aviso("version_desconocida");
+      await decidirActualizacion(db, ownerId, args.que, args.version);
+      return { guardado: true, siguiente: TEXTOS[negocio.idioma].version.quedo[args.que] };
+    }
     case "guardar_borrador_factura": {
       const emision = args.fecha ?? hoy;
       const datos = {
@@ -233,7 +277,7 @@ export async function ejecutar(herramienta, args, db, ownerId) {
     }
     const datos = await usar(herramienta.name, args, db, ownerId, negocio);
     const guardado = herramienta.permiso === "lectura" ? null : { que: herramienta.name, factura_id: await buscarFactura(db, ownerId, datos.factura) };
-    return { texto: JSON.stringify(datos), error: false, falta: "", guardado };
+    return { texto: JSON.stringify(datos), datos, error: false, falta: "", guardado };
   } catch (error) {
     if (error instanceof Aviso) return no(AVISOS[idioma][error.codigo] ?? AVISOS[idioma].error);
     console.error("Error en", herramienta.name, error?.message);
