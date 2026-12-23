@@ -280,7 +280,7 @@ for (const edificio of todos("[data-oficina]")) {
         etiquetas: () => todos("#areas > li", edificio),
         datos: JSON.parse(edificio.dataset.oficina),
         quieta,
-        oscura: matchMedia("(prefers-color-scheme: dark)").matches,
+        oscura: (document.documentElement.dataset.tema ?? (matchMedia("(prefers-color-scheme: dark)").matches && "oscuro")) === "oscuro",
         alElegir: (area) => edificio.querySelector(`#areas [data-area="${area}"] a`).click(),
       });
     })

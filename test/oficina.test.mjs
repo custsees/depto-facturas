@@ -55,7 +55,7 @@ test("reminders for everything overdue are prepared once, and wait for the perso
   assert.match((await s.pedir({ rapida: "recordar" })).tarea.respuesta, /Preparé un recordatorio para: Sample Realty/);
   assert.match((await s.pedir({ rapida: "recordar" })).tarea.respuesta, /ya tiene un recordatorio/);
   assert.equal(contar("recordatorios"), 2);
-  assert.match((await s.ver()).texto, /Te necesita <b class="cuenta">3</);
+  assert.match((await s.ver()).texto, /Necesita tu decisión <b class="cuenta">3</);
 });
 
 test("without a key, a task waits and ChatGPT can answer it once", async () => {
@@ -177,4 +177,31 @@ test("each desk opens with its own numbers, and removing a task keeps the record
   await s.pedir({ rapida: "recordar" });
   await s.enviar("/tarea/quitar", { tarea: 1 });
   assert.deepEqual([contar("tareas"), contar("recordatorios")], [0, 1]);
+});
+
+test("your day says what to do, and it is the same on the page, in a question and in ChatGPT", async () => {
+  await conFactura();
+  const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: NEGOCIO.zona }).format(new Date());
+  await s.enviar("/cuenta/agregar", { nombre: "Renta", importe: "1500", vence: hoy, repite: "no", clave: "c1" });
+  const lineas = [/Paga Renta, \$1,500\.00: vence en menos de 3 días\./, /1 factura vencida todavía no tiene recordatorio: \$100\.00\./, /Te faltarían \$500\.00 el /];
+  const [{ para_hoy, areas, ultimos_trabajos }] = await s.herramienta("ver_oficina");
+  const pagina = (await s.ver()).texto.split('class="dia')[1].split("</section>")[0];
+  const { respuesta } = (await s.pedir({ rapida: "hoy" })).tarea;
+  for (const linea of lineas) for (const texto of [para_hoy.join("\n"), pagina, respuesta]) assert.match(texto, linea);
+  assert.deepEqual(areas.map((a) => [a.area, a.estado]), [["Facturas", "Al día"], ["Cobros", "Atención"], ["Pagos", "Al día"], ["Cuentas", "Al día"], ["Flujo", "Atención"]]);
+  assert.deepEqual([ultimos_trabajos[0].area, ultimos_trabajos[0].que, ultimos_trabajos[0].quien], ["Cuentas", "Cuenta agregada", "la persona"]);
+
+  // A reminder already prepared leaves the list and starts waiting for the person.
+  await s.pedir({ rapida: "recordar" });
+  const [luego] = await s.herramienta("ver_oficina");
+  assert.doesNotMatch(luego.para_hoy.join("\n"), /recordatorio/);
+  assert.deepEqual([luego.esperan_decision, luego.areas[1].estado, luego.areas[1].esperan_decision], [["Recordatorio por aprobar: F-001, Carlos Demo"], "Te espera", 1]);
+  await s.enviar("/idioma", { idioma: "en", ruta: "/" });
+  assert.match((await s.herramienta("ver_oficina"))[0].para_hoy.join("\n"), /Pay Renta, \$1,500\.00: it's due in less than 3 days\./);
+});
+
+test("with nothing pending, the day says so", async () => {
+  await empezar();
+  assert.match((await s.ver()).texto, /Hoy no tienes nada urgente/);
+  assert.equal((await s.pedir({ rapida: "hoy" })).tarea.respuesta, "Hoy no tienes nada urgente.");
 });

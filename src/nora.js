@@ -8,15 +8,15 @@ import { guardarRecordatorio } from "./datos/recordatorios.js";
 import { crearTarea, leerTarea, leerTareas, terminarTarea } from "./datos/tareas.js";
 import { dinero, hoyEn, sumarDias } from "./dinero.js";
 import { HERRAMIENTAS, REGLAS, ejecutar } from "./herramientas.js";
+import { AREAS, mirarOficina } from "./oficina.js";
 import { instruccionesPropias } from "./personalizar.js";
 import { TEXTOS, recordatorio } from "./textos.js";
 
-export const AREAS = ["facturas", "cobros", "pagos", "cuentas", "flujo"];
 // The one-tap questions, and the desk that answers each one.
 export const RAPIDAS = {
-  recordar: "cobros", quien_debe: "cobros", alcanza: "flujo", entro: "pagos", por_pagar: "cuentas", mes: "facturas", mas_bajo: "flujo", borradores: "facturas",
+  hoy: "nora", recordar: "cobros", quien_debe: "cobros", alcanza: "flujo", entro: "pagos", por_pagar: "cuentas", mes: "facturas", mas_bajo: "flujo", borradores: "facturas",
 };
-export const EN_INICIO = ["quien_debe", "alcanza", "recordar"];
+export const EN_INICIO = ["hoy", "quien_debe", "alcanza"];
 
 const RESPUESTAS = "https://api.openai.com/v1/responses";
 const MODELO = "gpt-6.1-terra";
@@ -34,6 +34,8 @@ async function rapida(cual, db, ownerId, negocio) {
   const vencidas = facturas.filter((f) => abierta(f) && f.vence < hoy);
   const flujo = async () => proyectar({ hoy, saldo: await saldoDeHoy(db, ownerId, negocio), facturas, cuentas: await listarCuentas(db, ownerId) });
   switch (cual) {
+    case "hoy":
+      return { respuesta: t.dice(await mirarOficina(db, ownerId, negocio, hoy)) };
     case "recordar": {
       const { results } = await db.prepare("SELECT factura_id FROM recordatorios WHERE owner_id = ? AND estado IN ('pendiente', 'aprobado')").bind(ownerId).all();
       const yaTienen = new Set(results.map((r) => r.factura_id));

@@ -1,9 +1,9 @@
 // Los cambios de este negocio. Una actualización nunca toca la carpeta src/personal/.
 // Todo es opcional: lo que se deja vacío usa el diseño y los textos originales.
 export default {
-  // Colores en formato #RRGGBB: marca, boton, papel, facturas, cobros, pagos, cuentas, flujo.
+  // Colores en formato #RRGGBB: marca, boton, papel, facturas, cobros, pagos, cuentas, flujo, nora.
   colores: {},
-  // Los mismos nombres, para quien usa la pantalla oscura.
+  // Los mismos nombres, para la página negra.
   coloresOscuros: {},
   // Nombres del equipo: { cobros: "Carmen" }.
   equipo: {},

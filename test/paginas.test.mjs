@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 
+import { ESTILO } from "../src/paginas/estilo.js";
+import { estiloPropio } from "../src/personalizar.js";
 import { AVISOS, HECHO, TEXTOS } from "../src/textos.js";
 import { NEGOCIO, SITIO, crearSitio, factura } from "./apoyo.mjs";
 
@@ -199,6 +201,40 @@ test("one button changes the language, and both languages have every text", asyn
   assert.equal((await s.enviar("/idioma", { idioma: "es", ruta: "//otro.example" })).destino, "/");
   const claves = (o) => Object.entries(o).flatMap(([k, v]) => (v && typeof v === "object" ? claves(v).map((c) => `${k}.${c}`) : [k]));
   for (const textos of [TEXTOS, AVISOS, HECHO]) assert.deepEqual(claves(textos.es), claves(textos.en));
+});
+
+test("the page is white, black or like the device, and each person has their own", async () => {
+  await empezar();
+  const tema = async (usuario) => /<html lang="es"(?: data-tema="(\w+)")?>/.exec((await s.ver("/flujo", usuario)).texto)[1];
+  assert.equal(await tema(), undefined);
+  assert.equal((await s.enviar("/tema", { tema: "oscuro", ruta: "/flujo" })).destino, "/flujo");
+  assert.equal(await tema(), "oscuro");
+  await s.enviar("/negocio/guardar", { ...NEGOCIO, nombre: "Beto" }, { usuario: "beto" });
+  assert.equal(await tema("beto"), undefined);
+  for (const valor of ["", '"><b>']) {
+    await s.enviar("/tema", { tema: valor, ruta: "/flujo" });
+    assert.equal(await tema(), undefined);
+  }
+  s.db.sqlite.exec("DROP TABLE preferencias");
+  assert.equal((await s.ver("/flujo")).status, 200);
+});
+
+// WCAG contrast between two #RRGGBB colors.
+const luz = (color) => {
+  const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(color.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contraste = (a, b) => (Math.max(luz(a), luz(b)) + 0.05) / (Math.min(luz(a), luz(b)) + 0.05);
+
+test("letters can be read on every color, on white and on black", () => {
+  const temas = [...ESTILO.matchAll(/color-scheme:[^}]*/g)].map(([texto]) => Object.fromEntries([...texto.matchAll(/--([\w-]+):(#[0-9a-f]{6})\b/g)].map((x) => x.slice(1))));
+  assert.ok(temas.length >= 2);
+  for (const c of temas) {
+    const pares = [["tinta", "papel"], ["suave", "papel"], ["suave", "hoja"], ["alerta", "hoja"], ["sobre", "boton"], ...["facturas", "cobros", "pagos", "cuentas", "flujo", "nora"].map((a) => [`en-${a}`, a])];
+    for (const [letra, fondo] of pares) assert.ok(contraste(c[letra], c[fondo]) >= 4.5, `${letra} on ${fondo}: ${contraste(c[letra], c[fondo])}`);
+  }
+  for (const [, letra] of estiloPropio({ colores: { cobros: "#ffe066" } }).matchAll(/--en-cobros:(#\w+)/g)) assert.equal(letra, "#0c0c0c");
+  assert.match(estiloPropio({ colores: { cobros: "#7a0026" } }), /--en-cobros:#ffffff/);
 });
 
 test("customer text is shown as text, never as page code", async () => {

@@ -8,6 +8,7 @@ import { proponerPago, sumarMes } from "./datos/pagos.js";
 import { MAX_RECORDATORIO, guardarRecordatorio } from "./datos/recordatorios.js";
 import { MAX_RESPUESTA, contestarTarea, tareasEnEspera } from "./datos/tareas.js";
 import { dinero, hoyEn, sumarDias } from "./dinero.js";
+import { contarOficina, mirarOficina } from "./oficina.js";
 import { AVISOS, TEXTOS } from "./textos.js";
 
 export const REGLAS = `- Responde en el idioma de la persona, con frases cortas y sin palabras técnicas. Escribe los recordatorios en el idioma del cliente.
@@ -28,6 +29,11 @@ const CODIGO = texto("Código de la factura, por ejemplo F-012. Un borrador se e
 
 // "area" is the desk that does the work, and "permiso" the lowest level the person must have chosen on the page for the tool to work.
 export const HERRAMIENTAS = [
+  {
+    name: "ver_oficina", area: "nora", title: "Ver qué está pasando", permiso: "lectura", annotations: LEER, inputSchema: esquema({}),
+    description:
+      "Muestra qué está pasando en toda la oficina: lo que hay para hoy, el estado y el último trabajo de cada área, lo que espera la decisión de la persona y la actividad reciente.",
+  },
   {
     name: "ver_resumen", area: "cobros", title: "Ver resumen", permiso: "lectura", annotations: LEER, inputSchema: esquema({}),
     description: "Muestra cuánto deben los clientes, qué está vencido, qué espera la decisión de la persona y los datos del negocio.",
@@ -118,6 +124,8 @@ async function usar(nombre, args, db, ownerId, negocio) {
   const suma = (lista) => dinero(lista.reduce((total, f) => total + f.saldo, 0));
 
   switch (nombre) {
+    case "ver_oficina":
+      return { hoy, negocio: negocio.nombre, datos_inventados: Boolean(negocio.es_ejemplo), ...contarOficina(await mirarOficina(db, ownerId, negocio, hoy), negocio.idioma) };
     case "ver_resumen": {
       const todas = await facturas();
       const abiertas = todas.filter(abierta);

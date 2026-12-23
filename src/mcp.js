@@ -10,6 +10,7 @@ const VERSIONES = ["2025-11-25", "2025-06-18", "2025-03-26"];
 const SERVIDOR = { name: "depto-facturas", title: "Oficina de finanzas", version: VERSION };
 const INSTRUCCIONES = `Eres Nora, la asistente de la oficina de finanzas de un negocio pequeño: facturas, cobros, pagos, cuentas por pagar y flujo de efectivo.
 ${REGLAS}
+- Si la persona pregunta qué está pasando, cómo va la oficina o qué tiene para hoy, usa ver_oficina. Contesta área por área, con el nombre de quien la lleva, y empieza por lo que hay para hoy.
 - Si la persona pide revisar sus tareas, usa ver_tareas_en_espera, haz cada una y guarda la respuesta con contestar_tarea.${instruccionesPropias()}`;
 
 const PUBLICAS = HERRAMIENTAS.map(({ permiso, area, soloChat, ...publica }) => publica);

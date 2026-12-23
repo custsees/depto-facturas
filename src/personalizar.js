@@ -1,5 +1,8 @@
 // Applies the owner's own choices, kept in src/personal/ajustes.js, over the original ones.
+import { porTema } from "./paginas/estilo.js";
 import ajustes from "./personal/ajustes.js";
+
+const AREAS = ["facturas", "cobros", "pagos", "cuentas", "flujo", "nora"];
 
 // The tests check the original office, whatever the owner changed.
 export const PERSONAL = globalThis.AJUSTES_DE_PRUEBA ?? ajustes;
@@ -23,14 +26,18 @@ export function personalizarTextos(textos, { textos: propios, equipo } = PERSONA
 
 export const coloresPropios = (colores = PERSONAL.colores) =>
   Object.fromEntries(Object.entries(colores ?? {}).filter(([nombre, color]) => /^[a-z]+$/.test(nombre) && /^#[0-9a-f]{6}$/i.test(color)));
+// Black or white letters, whichever reads better on top of that color.
+const letras = (color) => {
+  const [r, g, b] = [1, 3, 5].map((i) => (Number.parseInt(color.slice(i, i + 2), 16) / 255) ** 2.2);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 ? "#0c0c0c" : "#ffffff";
+};
 const reglas = (colores) =>
   Object.entries(coloresPropios(colores ?? {}))
-    .map(([nombre, color]) => `--${nombre}:${color}`)
+    .map(([nombre, color]) => `--${nombre}:${color}${AREAS.includes(nombre) ? `;--en-${nombre}:${letras(color)}` : ""}`)
     .join(";");
 
 export function estiloPropio({ colores, coloresOscuros, css } = PERSONAL) {
-  const [claros, oscuros] = [reglas(colores), reglas(coloresOscuros)];
-  return `${claros && `:root{${claros}}`}${oscuros && `@media(prefers-color-scheme:dark){:root{${oscuros}}}`}${String(css ?? "").replaceAll("</", "")}`;
+  return `${porTema(reglas(colores), reglas(coloresOscuros))}${String(css ?? "").replaceAll("</", "")}`;
 }
 
 export const instruccionesPropias = ({ instrucciones } = PERSONAL) =>

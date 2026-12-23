@@ -5,19 +5,21 @@ import { cargarEjemplos, quitarEjemplos } from "./datos/ejemplos.js";
 import { anularFactura, aprobarFactura, crearBorrador, descartarFactura, editarBorrador, leerFactura, listarClientes, listarFacturas } from "./datos/facturas.js";
 import { agregarCuenta, listarCuentas, pagarCuenta, proyectar, quitarCuenta, saldoDeHoy } from "./datos/flujo.js";
 import { PERMISOS, cambiarIdioma, cambiarPermiso, guardarNegocio, guardarSaldo, leerNegocio } from "./datos/negocio.js";
-import { confirmarPago, quitarPago, registrarPago, sumarMes } from "./datos/pagos.js";
+import { confirmarPago, quitarPago, registrarPago } from "./datos/pagos.js";
+import { guardarTema, leerTema } from "./datos/preferencias.js";
 import { aprobarRecordatorio, guardarRecordatorio, marcarEnviado, rechazarRecordatorio } from "./datos/recordatorios.js";
 import { leerTarea, leerTareas, quitarTarea } from "./datos/tareas.js";
 import { esZona, hoyEn } from "./dinero.js";
 import { responderMcp } from "./mcp.js";
-import { AREAS, preguntar } from "./nora.js";
+import { preguntar } from "./nora.js";
+import { AREAS, mirarOficina } from "./oficina.js";
 import { paginaActualizar } from "./paginas/actualizar.js";
 import { datosDe, detalle, formulario, impresa, lista } from "./paginas/facturas.js";
 import { flujo } from "./paginas/flujo.js";
 import { h } from "./paginas/html.js";
 import { marco } from "./paginas/marco.js";
 import { bienvenida, miNegocio } from "./paginas/negocio.js";
-import { decisiones, oficina, paginaTareas } from "./paginas/oficina.js";
+import { oficina, paginaTareas } from "./paginas/oficina.js";
 import { personalizarTextos } from "./personalizar.js";
 import { AVISOS, TEXTOS, recordatorio } from "./textos.js";
 
@@ -31,7 +33,6 @@ const CABECERAS = {
   "x-content-type-options": "nosniff",
 };
 const MAX_FORMULARIO = 100_000;
-const RECIENTE = 5 * 60_000;
 
 const paginaHtml = (texto, status = 200) =>
   new Response(texto, { status, headers: { ...CABECERAS, "content-type": "text/html; charset=utf-8" } });
@@ -61,19 +62,6 @@ function datosFactura(d) {
   };
 }
 
-// A desk "worked recently" only if its tasks or the assistant's records say so.
-const HIZO = { facturas: /^factura/, cobros: /^recordatorio/, pagos: /^pago/ };
-function areasActivas(actividad, tareas) {
-  const reciente = (cuando) => cuando && Date.now() - Date.parse(cuando) < RECIENTE;
-  return new Set(
-    AREAS.filter(
-      (area) =>
-        tareas.some((x) => x.area === area && x.estado === "lista" && reciente(x.terminado)) ||
-        actividad.some((a) => a.quien === "asistente" && HIZO[area]?.test(a.accion) && reciente(a.cuando)),
-    ),
-  );
-}
-
 // Each task with its problem in words, and without asking again for a level the person already chose.
 const explicadas = (tareas, { idioma, permiso }) => tareas.map((x) => ({
   ...x,
@@ -81,46 +69,32 @@ const explicadas = (tareas, { idioma, permiso }) => tareas.map((x) => ({
   falta_permiso: PERMISOS.indexOf(x.falta_permiso) > PERMISOS.indexOf(permiso) ? x.falta_permiso : null,
 }));
 
-async function leerPendientes(db, ownerId, facturas) {
-  const [recordatorios, pagos] = await db.batch([
-    db.prepare("SELECT * FROM recordatorios WHERE owner_id = ? AND estado = 'pendiente' ORDER BY recordatorio_id").bind(ownerId),
-    db.prepare("SELECT * FROM pagos WHERE owner_id = ? AND estado = 'propuesto' ORDER BY pago_id").bind(ownerId),
-  ]);
-  return decisiones({ facturas, recordatorios: recordatorios.results, pagos: pagos.results });
-}
-
-// News about versions must never stop the office from opening.
-async function leerNovedad(db, ownerId) {
+// Extras, like the news about versions or the page color, must never stop the office from opening.
+async function sinDetener(leer, que) {
   try {
-    return await leerActualizacion(db, ownerId);
+    return await leer();
   } catch (error) {
-    console.warn("Sin datos de versiones:", error?.message);
+    console.warn(`No se pudo leer ${que}:`, error?.message);
     return null;
   }
 }
 
 async function verOficina(url, db, ownerId, negocio, hoy, novedad) {
-  const facturas = await listarFacturas(db, ownerId, hoy);
-  const [actividad, cuentas, tareas] = [await leerActividad(db, ownerId), await listarCuentas(db, ownerId), await leerTareas(db, ownerId, 40)];
+  const o = await mirarOficina(db, ownerId, negocio, hoy);
   const [pedida, area] = [idDe(url.searchParams.get("tarea")), url.searchParams.get("area")];
-  const abierta = tareas.find((x) => x.tarea_id === pedida);
+  const abierta = o.tareas.find((x) => x.tarea_id === pedida);
   return oficina({
-    idioma: negocio.idioma, hoy, facturas, cuentas, clave: crypto.randomUUID(),
-    pendientes: await leerPendientes(db, ownerId, facturas),
-    mes: await sumarMes(db, ownerId, hoy.slice(0, 7)),
-    p: proyectar({ hoy, saldo: await saldoDeHoy(db, ownerId, negocio), facturas, cuentas }),
-    tareas: explicadas(tareas, negocio), trabajo: areasActivas(actividad, tareas),
+    idioma: negocio.idioma, o, novedad, clave: crypto.randomUUID(), tareas: explicadas(o.tareas, negocio),
     area: AREAS.includes(area) ? area : null, abierta: abierta?.tarea_id,
-    novedad,
     llega: abierta?.estado === "lista" && AREAS.includes(abierta.area) ? abierta.area : null,
   });
 }
 
-async function ver(url, env, ownerId, negocio, idioma, ctx) {
+async function ver(url, env, ownerId, negocio, idioma, tema, ctx) {
   const db = env.DB;
   const t = TEXTOS[idioma];
   const ruta = url.pathname;
-  const base = { negocio, idioma, ruta: rutaPropia(ruta), hecho: url.searchParams.get("hecho"), problema: url.searchParams.get("problema") };
+  const base = { negocio, idioma, tema, ruta: rutaPropia(ruta), hecho: url.searchParams.get("hecho"), problema: url.searchParams.get("problema") };
   if (!negocio || ruta === "/empezar") {
     if (negocio && !negocio.es_ejemplo) return ir("/negocio");
     return paginaHtml(marco({ ...base, titulo: t.departamento, cuerpo: bienvenida({ idioma, negocio }) }));
@@ -128,7 +102,7 @@ async function ver(url, env, ownerId, negocio, idioma, ctx) {
   const hoy = hoyEn(negocio.zona);
 
   if (ruta === "/") {
-    const novedad = await leerNovedad(db, ownerId);
+    const novedad = await sinDetener(() => leerActualizacion(db, ownerId), "las versiones");
     // Once a day and after answering, so the page never waits for it.
     if (novedad?.toca && ctx?.waitUntil) {
       ctx.waitUntil(buscarActualizacion(db, ownerId).catch((error) => console.warn("No se revisaron las versiones:", error?.message)));
@@ -188,8 +162,9 @@ async function hacer(ruta, d, env, ownerId, negocio) {
   const objeto = () => Object.fromEntries([...d.keys()].map((n) => [n, uno(n)]));
   const volver = (alternativa) => (d.has("ruta") ? rutaPropia(uno("ruta")) : alternativa);
 
-  if (ruta === "/idioma") {
-    await cambiarIdioma(db, ownerId, uno("idioma"));
+  if (ruta === "/idioma" || ruta === "/tema") {
+    if (ruta === "/tema") await guardarTema(db, ownerId, uno("tema"));
+    else await cambiarIdioma(db, ownerId, uno("idioma"));
     const destino = rutaPropia(uno("ruta"));
     return negocio ? [destino] : [`${destino}?lang=${uno("idioma") === "en" ? "en" : "es"}`];
   }
@@ -296,12 +271,12 @@ async function hacer(ruta, d, env, ownerId, negocio) {
 }
 
 // Where a person lands when an action could not be done.
-async function explicar(error, { url, d, env, db, ownerId, negocio, idioma }) {
+async function explicar(error, { url, d, env, db, ownerId, negocio, idioma, tema }) {
   if (!(error instanceof Aviso)) console.error("Error en", url.pathname, error?.message);
   const problema = error instanceof Aviso ? error.codigo : "error";
   const status = error instanceof Aviso ? error.status : 500;
   const t = TEXTOS[idioma];
-  const mostrar = (cuerpo) => paginaHtml(marco({ negocio, idioma, titulo: t.departamento, problema, cuerpo }), status);
+  const mostrar = (cuerpo) => paginaHtml(marco({ negocio, idioma, tema, titulo: t.departamento, problema, cuerpo }), status);
   const ruta = url.pathname;
   try {
     if (d && status === 400 && (ruta === "/facturas/nueva" || ruta === "/factura/editar")) {
@@ -332,11 +307,12 @@ export default {
     const db = env.DB;
     if (url.pathname === "/mcp") return responderMcp(request, db, ownerId);
 
-    const estado = { url, env, db, ownerId, negocio: null, idioma: url.searchParams.get("lang") === "en" ? "en" : "es" };
+    const estado = { url, env, db, ownerId, negocio: null, tema: "", idioma: url.searchParams.get("lang") === "en" ? "en" : "es" };
     try {
       estado.negocio = await leerNegocio(db, ownerId);
       if (estado.negocio) estado.idioma = estado.negocio.idioma;
-      if (request.method === "GET" || request.method === "HEAD") return await ver(url, env, ownerId, estado.negocio, estado.idioma, ctx);
+      estado.tema = await sinDetener(() => leerTema(db, ownerId), "el color de la página") ?? "";
+      if (request.method === "GET" || request.method === "HEAD") return await ver(url, env, ownerId, estado.negocio, estado.idioma, estado.tema, ctx);
       if (request.method !== "POST") throw new Aviso("no_encontrado", 405);
       if (!vieneDeEstaPagina(request, url)) throw new Aviso("origen", 403);
       // Read with a limit of its own, because the size header can be missing.

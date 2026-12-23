@@ -10,6 +10,13 @@ export const fechaCorta = (valor, idioma) =>
     new Date(`${valor}T12:00:00Z`),
   );
 
+const PASOS = [["day", 86_400], ["hour", 3600], ["minute", 60]];
+export function haceCuanto(cuando, idioma) {
+  const segundos = Math.max(0, (Date.now() - Date.parse(cuando)) / 1000);
+  const [unidad, cabe] = PASOS.find(([, n]) => segundos >= n) ?? ["second", Infinity];
+  return new Intl.RelativeTimeFormat(idioma, { numeric: "auto" }).format(-Math.floor(segundos / cabe), unidad);
+}
+
 // The ready-made reminder, in the customer's language. It works without the assistant.
 export function recordatorio(f, negocio, hoy) {
   const en = f.cliente_idioma === "en";
@@ -87,7 +94,7 @@ export const AVISOS = {
     ia_clave: "OpenAI no aceptó la clave de tu sitio. Revísala en Mi negocio.",
     ia_saldo: "Tu cuenta de OpenAI no tiene saldo o llegó a su límite de gasto. Revísala en platform.openai.com.",
     ia_modelo: "Tu cuenta de OpenAI no pudo usar el modelo de este sitio. Revisa la configuración en Mi negocio.",
-    ia_ocupada: "No pude terminar. Si alcancé a guardar algo, está en Te necesita. Intenta otra vez.",
+    ia_ocupada: "No pude terminar. Si alcancé a guardar algo, está en Necesita tu decisión. Intenta otra vez.",
     error: "Algo falló y no pudimos confirmar el cambio. Abre la página otra vez y revisa antes de repetirlo.",
   },
   en: {
@@ -137,7 +144,7 @@ export const AVISOS = {
     ia_clave: "OpenAI didn't accept your site's key. Check it under My business.",
     ia_saldo: "Your OpenAI account has no credit or reached its spending limit. Check it at platform.openai.com.",
     ia_modelo: "Your OpenAI account couldn't use this site's model. Check the settings under My business.",
-    ia_ocupada: "I couldn't finish. If I managed to save something, it's under Needs you. Try again.",
+    ia_ocupada: "I couldn't finish. If I managed to save something, it's under Needs your decision. Try again.",
     error: "Something failed and we couldn't confirm the change. Open the page again and check before repeating it.",
   },
 };
@@ -200,6 +207,9 @@ export const TEXTOS = {
     saltar: "Ir al contenido",
     menu: { inicio: "Oficina", tareas: "Tareas", facturas: "Facturas", flujo: "30 días", negocio: "Mi negocio" },
     otroIdioma: "English",
+    tema: "Color de la página",
+    temas: { claro: "Blanco", oscuro: "Negro" },
+    temaAuto: "Toca otra vez para usar el de tu dispositivo",
     ejemploAviso: "Datos inventados para practicar.",
     empezarReal: "Empezar con mi negocio",
     guardar: "Guardar",
@@ -237,8 +247,19 @@ export const TEXTOS = {
     nadaDeben: "Nadie te debe hoy",
     vencidoDe: (monto, n) => `${monto} ya venció, en ${n} ${n === 1 ? "factura" : "facturas"}.`,
     alDia: "Nada está vencido.",
-    decision: "Te necesita",
+    decision: "Necesita tu decisión",
     decisionVacio: "No hay nada esperando por ti.",
+    dia: {
+      titulo: "Tu día",
+      nada: "Hoy no tienes nada urgente.",
+      cuentas: (n, nombre, monto, atrasada) => (n === 1 ? `Paga ${nombre}, ${monto}: ${atrasada ? "está atrasada" : "vence en menos de 3 días"}.` : `Paga ${n} cuentas en menos de 3 días: ${monto}.${atrasada ? " Hay atrasadas." : ""}`),
+      cobros: (n, monto) => `${n} ${n === 1 ? "factura vencida todavía no tiene" : "facturas vencidas todavía no tienen"} recordatorio: ${monto}.`,
+      facturas: (n, monto) => `${n} ${n === 1 ? "factura vence" : "facturas vencen"} hoy: ${monto}.`,
+      flujo: (monto, dia) => `Te faltarían ${monto} el ${dia}.`,
+      esperan: (n) => `${n} ${n === 1 ? "cosa espera" : "cosas esperan"} tu decisión.`,
+    },
+    equipo: "Qué hace cada quien",
+    contesto: (texto) => `Contestó: ${texto}`,
     decisionTipos: { factura: "Factura por aprobar", recordatorio: "Recordatorio por aprobar", pago: "Pago por confirmar" },
     revisar: "Revisar",
     aprobar: "Aprobar",
@@ -280,7 +301,7 @@ export const TEXTOS = {
       cuentas: [["Agregar o pagar una cuenta", "/flujo#cuentas"]],
       flujo: [["Ver mis 30 días", "/flujo"]],
     },
-    cerrarArea: "Volver a Te necesita",
+    cerrarArea: "Ver toda la oficina",
     preguntaRapida: "Pregúntale",
     // Questions and tasks
     hablar: "Habla con Nora",
@@ -304,7 +325,24 @@ export const TEXTOS = {
     enEspera: "La guardé. Para que tu equipo conteste aquí mismo, conecta tu clave de OpenAI. O pídele a ChatGPT que la haga, sin costo extra:",
     fraseChat: "@Oficina de finanzas revisa mis tareas en espera",
     conectar: "Conectar mi clave",
+    desdeChatgpt: "Preguntar desde ChatGPT",
+    chatgpt: {
+      titulo: "Desde cualquier chat de ChatGPT",
+      texto: "Tu equipo también contesta fuera de esta página, con los mismos datos. Abre un chat nuevo en ChatGPT, copia una de estas frases y envíala:",
+      nota: "No tiene costo extra. Si ChatGPT no encuentra la oficina, instala su plugin: es la Parte 2 de la guía de instalación.",
+      frases: [
+        "@Oficina de finanzas ¿Qué está pasando en mi oficina?",
+        "@Oficina de finanzas ¿Qué tengo para hoy?",
+        "@Oficina de finanzas ¿Quién me debe y desde cuándo?",
+        "@Oficina de finanzas ¿Me alcanza el dinero este mes?",
+        "@Oficina de finanzas Prepara recordatorios para lo vencido",
+      ],
+    },
     rapidas: {
+      hoy: {
+        pide: "¿Qué tengo para hoy?",
+        dice: (o) => [...(o.ronda.length ? o.ronda.map((x) => `- ${x.texto}`) : [TEXTOS.es.dia.nada]), ...(o.pendientes.length ? [`- ${TEXTOS.es.dia.esperan(o.pendientes.length)}`] : [])].join("\n"),
+      },
       quien_debe: {
         pide: "¿Quién me debe?",
         dice: (f, hoy) => (f.length ? `Te deben ${dinero(total(f), "es")}:\n${lista(f.map((x) => `${x.cliente}: ${dinero(x.saldo, "es")}, ${x.vence < hoy ? "venció" : "vence"} el ${fechaCorta(x.vence, "es")}`))}` : "Nadie te debe hoy."),
@@ -504,6 +542,9 @@ export const TEXTOS = {
     saltar: "Skip to content",
     menu: { inicio: "Office", tareas: "Tasks", facturas: "Invoices", flujo: "30 days", negocio: "My business" },
     otroIdioma: "Español",
+    tema: "Page color",
+    temas: { claro: "White", oscuro: "Black" },
+    temaAuto: "Tap again to follow your device",
     ejemploAviso: "Made-up data for practice.",
     empezarReal: "Start with my business",
     guardar: "Save",
@@ -539,8 +580,19 @@ export const TEXTOS = {
     nadaDeben: "Nobody owes you today",
     vencidoDe: (monto, n) => `${monto} is overdue, on ${n} ${n === 1 ? "invoice" : "invoices"}.`,
     alDia: "Nothing is overdue.",
-    decision: "Needs you",
+    decision: "Needs your decision",
     decisionVacio: "Nothing is waiting for you.",
+    dia: {
+      titulo: "Your day",
+      nada: "Nothing urgent today.",
+      cuentas: (n, nombre, monto, atrasada) => (n === 1 ? `Pay ${nombre}, ${monto}: it's ${atrasada ? "late" : "due in less than 3 days"}.` : `Pay ${n} bills in less than 3 days: ${monto}.${atrasada ? " Some are late." : ""}`),
+      cobros: (n, monto) => `${n} overdue ${n === 1 ? "invoice doesn't" : "invoices don't"} have a reminder yet: ${monto}.`,
+      facturas: (n, monto) => `${n} ${n === 1 ? "invoice is" : "invoices are"} due today: ${monto}.`,
+      flujo: (monto, dia) => `You'd be short by ${monto} on ${dia}.`,
+      esperan: (n) => `${n} ${n === 1 ? "thing needs" : "things need"} your decision.`,
+    },
+    equipo: "What each one is doing",
+    contesto: (texto) => `Answered: ${texto}`,
     decisionTipos: { factura: "Invoice to approve", recordatorio: "Reminder to approve", pago: "Payment to confirm" },
     revisar: "Review",
     aprobar: "Approve",
@@ -581,7 +633,7 @@ export const TEXTOS = {
       cuentas: [["Add or pay a bill", "/flujo#cuentas"]],
       flujo: [["See my 30 days", "/flujo"]],
     },
-    cerrarArea: "Back to Needs you",
+    cerrarArea: "See the whole office",
     preguntaRapida: "Ask",
     hablar: "Talk to Nora",
     hablarCon: (quien) => `Talk to ${quien}`,
@@ -604,7 +656,24 @@ export const TEXTOS = {
     enEspera: "I saved it. For your team to answer right here, connect your OpenAI key. Or ask ChatGPT to do it, at no extra cost:",
     fraseChat: "@Oficina de finanzas check my waiting tasks",
     conectar: "Connect my key",
+    desdeChatgpt: "Ask from ChatGPT",
+    chatgpt: {
+      titulo: "From any ChatGPT chat",
+      texto: "Your team also answers outside this page, with the same records. Open a new chat in ChatGPT, copy one of these lines and send it:",
+      nota: "It has no extra cost. If ChatGPT can't find the office, install its plugin: it's Part 2 of the install guide.",
+      frases: [
+        "@Oficina de finanzas What is happening in my office?",
+        "@Oficina de finanzas What do I have for today?",
+        "@Oficina de finanzas Who owes me, and since when?",
+        "@Oficina de finanzas Do I have enough money this month?",
+        "@Oficina de finanzas Prepare reminders for what's overdue",
+      ],
+    },
     rapidas: {
+      hoy: {
+        pide: "What do I have for today?",
+        dice: (o) => [...(o.ronda.length ? o.ronda.map((x) => `- ${x.texto}`) : [TEXTOS.en.dia.nada]), ...(o.pendientes.length ? [`- ${TEXTOS.en.dia.esperan(o.pendientes.length)}`] : [])].join("\n"),
+      },
       quien_debe: {
         pide: "Who owes me?",
         dice: (f, hoy) => (f.length ? `You're owed ${dinero(total(f), "en")}:\n${lista(f.map((x) => `${x.cliente}: ${dinero(x.saldo, "en")}, ${x.vence < hoy ? "was due" : "due"} ${fechaCorta(x.vence, "en")}`))}` : "Nobody owes you today."),

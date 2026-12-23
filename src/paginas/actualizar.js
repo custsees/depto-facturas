@@ -16,7 +16,7 @@ export function avisoVersion(a, idioma) {
 export function paginaActualizar({ idioma, a }) {
   const t = TEXTOS[idioma].version;
   const frase = t.frase(a.ultima);
-  return h`<div class="cabeza"><div><h1>${a.ultima ? t.titulo(a.ultima) : t.alDia}</h1><p class="suave">${a.ultima ? t.tienes(a.actual) : t.tienesUltima(a.actual)}</p></div></div>
+  return h`<div class="cabeza banda"><div><h1>${a.ultima ? t.titulo(a.ultima) : t.alDia}</h1><p class="suave">${a.ultima ? t.tienes(a.actual) : t.tienesUltima(a.actual)}</p></div></div>
 ${a.ultima ? h`<div class="dos"><section class="pila"><h2>${t.queTrae}</h2>
 ${a.nuevas.map((x) => h`<article class="tarjeta"><div class="renglon"><strong>${x[idioma].titulo}</strong><span class="ficha-tipo ${x.tipo}">${t.tipos[x.tipo]}</span></div><p class="suave chica">${x.version} · ${fecha(x.fecha, idioma)}</p><ul class="pasos-lista">${x[idioma].cambios.map((c) => h`<li>${c}</li>`)}</ul><p class="suave chica">${t.datos[x.datos]}</p></article>`)}</section>
 <div><section class="pila"><h2>${t.instalar}</h2><ol class="pasos-lista amplia"><li><p>${t.paso1}</p><p><a class="boton claro" href="/copia" download>${TEXTOS[idioma].descargar}</a></p></li><li><p>${t.paso2}</p><p class="frase"><code>${frase}</code><button class="claro" type="button" data-copiar="${frase}" data-listo="${TEXTOS[idioma].copiado}">${TEXTOS[idioma].copiar}</button></p></li><li><p>${t.paso3}</p></li></ol></section>

@@ -1,12 +1,12 @@
-// The office: the five desks, what waits for the person, and the box to ask Nora.
-import { dinero, sumarDias } from "../dinero.js";
-import { AREAS, EN_INICIO, RAPIDAS } from "../nora.js";
+// The office: the five desks, the day at a glance, what waits for the person, and the box to ask Nora.
+import { dinero } from "../dinero.js";
+import { EN_INICIO, RAPIDAS } from "../nora.js";
+import { AREA_DE } from "../oficina.js";
 import { coloresPropios } from "../personalizar.js";
-import { TEXTOS, fechaCorta } from "../textos.js";
+import { TEXTOS, fechaCorta, haceCuanto } from "../textos.js";
 import { avisoVersion } from "./actualizar.js";
 import { forma, h, oculto } from "./html.js";
 
-const AREA_DE = { factura: "facturas", recordatorio: "cobros", pago: "pagos" };
 const DIBUJOS = {
   facturas: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6",
   cobros: "M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20h4",
@@ -17,16 +17,6 @@ const DIBUJOS = {
 };
 export const dibujo = (area) =>
   h`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${DIBUJOS[area] ?? DIBUJOS.nora}"/></svg>`;
-
-// Everything that waits for the person: drafts, reminders and proposed payments.
-export function decisiones({ facturas, recordatorios, pagos }) {
-  const de = (id) => facturas.find((f) => f.factura_id === id);
-  return [
-    ...pagos.map((p) => ({ tipo: "pago", f: de(p.factura_id), p })),
-    ...recordatorios.map((r) => ({ tipo: "recordatorio", f: de(r.factura_id), r })),
-    ...facturas.filter((f) => f.estado === "borrador").map((f) => ({ tipo: "factura", f })),
-  ];
-}
 
 function decision(d, idioma, ruta) {
   const t = TEXTOS[idioma];
@@ -46,8 +36,11 @@ function decision(d, idioma, ruta) {
 ${d.r && h`<details class="mensaje"><summary>${t.textoRecordatorio}</summary><p class="cita">${d.r.texto}</p></details>`}<div class="fila">${botones[d.tipo]()}</div></li>`;
 }
 
+// The heading of a part of a page that belongs to an area.
+export const rotulo = (area, texto) => h`<h2 class="rotulo de-${area}"><span class="icono">${dibujo(area)}</span>${texto}</h2>`;
+
 // One answered, waiting or failed task, the same in the office and in the list of tasks.
-export function tarea(x, idioma, { ruta, conArea = false } = {}) {
+export function tarea(x, idioma, { ruta }) {
   const t = TEXTOS[idioma];
   const enlaces = x.guardados.map((g) => h`<a class="boton claro" href="/factura/${g.factura_id}${g.que === "guardar_recordatorio" ? "#recordatorio" : ""}">${t.guardo[g.que] ?? t.ver}: ${t.ver.toLowerCase()}</a>`);
   const repetir = (texto, campos = {}) => forma("/tarea/repetir", { tarea: x.tarea_id, ruta, ...campos }, h`<button>${texto}</button>`);
@@ -56,81 +49,57 @@ ${x.estado === "espera" && h`<p>${t.enEspera}</p><p class="frase"><code>${t.fras
 ${x.estado === "trabajando" && h`<p class="puntos">${t.trabajando}</p>`}
 ${x.estado === "fallo" && h`<p class="alerta">${x.aviso}</p><div class="fila">${repetir(t.otraVez)}</div>`}
 ${x.estado === "lista" && h`<p class="respuesta">${x.respuesta}</p>${enlaces.length > 0 && h`<div class="fila">${enlaces.slice(0, 4)}</div>`}${x.falta_permiso && h`<div class="fila">${repetir(t.permitir(t.permisos[x.falta_permiso][0]), { permitir: x.falta_permiso })}</div>`}`}
-<p class="suave chica">${(conArea || x.area !== "nora") && h`${t.areas[x.area]?.nombre ?? "Nora"} · `}${x.estado === "lista" ? t.vias[x.via] : t.estadosTarea[x.estado]}</p></div></li>`;
+<p class="suave chica"><span class="sello">${dibujo(x.area)}${t.areas[x.area]?.quien ?? "Nora"}</span> ${x.estado === "lista" ? t.vias[x.via] : t.estadosTarea[x.estado]}</p></div></li>`;
 }
 
 const pregunta = (cual, t, campos) => forma("/preguntar", { rapida: cual, ...campos }, h`<button class="ficha">${t.rapidas[cual].pide}</button>`);
 
-function panelArea(area, { idioma, t, datos, pendientes, estado, ruta }) {
+// What it was, who did it if it was the person, and when.
+const hizo = (x, idioma, t) => `${x.que} (${x.equipo ? "" : `${t.por.persona.toLowerCase()}, `}${haceCuanto(x.cuando, idioma)})`;
+
+function panelArea({ area, datos, estado, ultimo }, { idioma, t, pendientes, ruta }) {
   const a = t.areas[area];
   const suyas = pendientes.filter((d) => AREA_DE[d.tipo] === area);
-  return h`<a class="volver" href="/" data-suave>← ${t.cerrarArea}${pendientes.length > 0 && ` (${pendientes.length})`}</a>
-<div class="ficha-area de-${area}"><span class="icono">${dibujo(area)}</span><div><h2>${a.nombre}</h2><p class="suave">${a.quien} · ${t.estados[estado]}</p></div></div>
-<p>${a.hace}</p>
-<dl class="datos">${datos.map(([nombre, valor, malo]) => h`<div><dt>${nombre}</dt><dd class="num${malo && " alerta"}">${valor}</dd></div>`)}</dl>
-<div class="pila-botones">${t.accionesArea[area].map(([texto, href], i) => h`<a class="boton${i > 0 && " claro"}" href="${href}">${texto}</a>`)}</div>
+  return h`<a class="volver" href="/" data-suave>← ${t.cerrarArea}${pendientes.length > 0 && ` (${t.paraTi(pendientes.length)})`}</a>
+<div class="ficha-area de-${area}"><div class="renglon"><h2>${dibujo(area)}${a.nombre}</h2><span class="estado ${estado}">${t.estados[estado]}</span></div><p><strong>${a.quien}.</strong> ${a.hace}</p>
+<dl class="datos">${datos.map(([nombre, valor]) => h`<div><dt>${nombre}</dt><dd class="num">${valor}</dd></div>`)}</dl></div>
+${ultimo && h`<p class="suave chica">${hizo(ultimo, idioma, t)}</p>`}<div class="pila-botones">${t.accionesArea[area].map(([texto, href], i) => h`<a class="boton${i > 0 && " claro"}" href="${href}">${texto}</a>`)}</div>
 <h3>${t.preguntaRapida}</h3><div class="fichas">${Object.keys(RAPIDAS).filter((r) => RAPIDAS[r] === area).map((r) => pregunta(r, t, { area, ruta }))}</div>
 ${suyas.length > 0 && h`<h3>${t.decision}</h3><ul class="tarjetas">${suyas.map((d) => decision(d, idioma, ruta))}</ul>`}`;
 }
 
-// What each desk shows. Every number and every status comes from the records.
-function escritorios({ idioma, t, hoy, facturas, pendientes, mes, p, cuentas, trabajo }) {
-  const monto = (v) => dinero(v, idioma);
-  const corto = (v) => monto(v).replace(/\.00$/, "");
-  const dia = (v) => fechaCorta(v, idioma);
-  const suma = (l) => l.reduce((s, f) => s + f.saldo, 0);
-  const abiertas = facturas.filter((f) => f.estado === "aprobada" && f.saldo > 0);
-  const vencidas = abiertas.filter((f) => f.vence < hoy);
-  const borradores = facturas.filter((f) => f.estado === "borrador");
-  const semana = p.eventos.filter((e) => e.tipo === "sale" && e.fecha <= sumarDias(hoy, 6)).reduce((s, e) => s + e.importe, 0);
-  const falta = p.minimo.saldo < 0;
-  const bajo = corto(Math.abs(p.minimo.saldo));
-  const n = t.datosArea;
-  const linea = {
-    facturas: [t.lineas.facturas(abiertas.length, borradores.length)],
-    cobros: [t.lineas.cobros(vencidas.length, corto(suma(vencidas))), vencidas.length > 0],
-    pagos: [t.lineas.pagos(corto(mes.recibido))],
-    cuentas: [t.lineas.cuentas(cuentas[0], cuentas[0] && dia(cuentas[0].vence), cuentas[0] && corto(cuentas[0].importe_centavos)), cuentas[0]?.vence < hoy],
-    flujo: [t.lineas.flujo(falta, bajo, dia(p.minimo.fecha)), falta],
-  };
-  const datos = {
-    facturas: [[n.borradores, borradores.length], [n.porCobrar, abiertas.length]],
-    cobros: [[n.porCobrar, monto(suma(abiertas))], [n.vencido, monto(suma(vencidas)), vencidas.length > 0]],
-    pagos: [[n.recibido, monto(mes.recibido)], [n.porConfirmar, pendientes.filter((d) => d.tipo === "pago").length]],
-    cuentas: [[n.semana, monto(semana)], [n.mes, monto(p.sale)]],
-    flujo: [[n.hoy, monto(p.saldo)], [n.bajo, monto(p.minimo.saldo), falta]],
-  };
-  const lista = AREAS.map((area) => {
-    const paraTi = pendientes.filter((d) => AREA_DE[d.tipo] === area).length;
-    return { area, paraTi, estado: paraTi ? "espera" : linea[area][1] ? "atencion" : trabajo.has(area) ? "trabajo" : "libre", linea: linea[area][0], alerta: Boolean(linea[area][1]), datos: datos[area] };
-  });
-  return { lista, debe: suma(abiertas), vencido: suma(vencidas), vencidas: vencidas.length };
-}
+// Who does what, in the color of each area: its status in words and the last thing it did.
+const equipo = (areas, idioma, t) =>
+  h`<section class="equipo"><h2>${t.equipo}</h2><ul>${areas.map((x) => h`<li class="de-${x.area}"><a href="/?area=${x.area}" data-suave><span class="icono">${dibujo(x.area)}</span><span><strong>${t.areas[x.area].quien}</strong> <span class="suave">${t.areas[x.area].nombre}</span><span class="hizo">${x.ultimo ? hizo(x.ultimo, idioma, t) : t.areas[x.area].hace}</span></span><span class="estado ${x.estado}">${t.estados[x.estado]}</span></a></li>`)}</ul></section>`;
 
-export function oficina({ idioma, hoy, facturas, pendientes, mes, p, cuentas, tareas, trabajo, area, abierta, clave, llega, novedad }) {
+const dia = (ronda, t) =>
+  h`<section class="dia de-nora"><h2>${dibujo("nora")}${t.dia.titulo}</h2>${ronda.length ? h`<ul>${ronda.map((x) => h`<li class="de-${x.area}"><a href="/?area=${x.area}" data-suave><span class="icono">${dibujo(x.area)}</span><span>${x.texto}</span></a></li>`)}</ul>` : h`<p>${t.dia.nada}</p>`}</section>`;
+
+export function oficina({ idioma, o, tareas, area, abierta, clave, llega, novedad }) {
   const t = TEXTOS[idioma];
-  const e = escritorios({ idioma, t, hoy, facturas, pendientes, mes, p, cuentas, trabajo });
-  const mio = e.lista.find((x) => x.area === area);
+  const { areas, pendientes } = o;
+  const mio = areas.find((x) => x.area === area);
   const ruta = area ? `/?area=${area}` : "/";
   const quien = area ? t.areas[area].quien : "Nora";
   const escena = {
-    etiqueta: e.debe ? t.teDeben : t.nadaDeben, monto: dinero(e.debe, idioma), vencidas: e.vencidas, dias: p.dias.map((d) => d.saldo),
-    areas: e.lista.map((x) => ({ area: x.area, estado: x.estado, paraTi: x.paraTi })), elegida: area, llega, colores: coloresPropios(),
+    etiqueta: o.debe ? t.teDeben : t.nadaDeben, monto: dinero(o.debe, idioma), vencidas: o.vencidas, dias: o.dias.map((d) => d.saldo),
+    areas: areas.map((x) => ({ area: x.area, estado: x.estado, paraTi: x.paraTi })), elegida: area, llega, colores: coloresPropios(),
   };
   const conversacion = abierta ? tareas.filter((x) => x.tarea_id <= abierta).slice(0, 4).reverse() : [];
   return h`<div class="edificio" data-oficina="${JSON.stringify(escena)}">
-<section class="sala"><header class="cifra" id="cifra"><h1>${e.debe ? h`<span>${t.teDeben}</span> ${dinero(e.debe, idioma).replace(/\.00$/, "")}` : t.nadaDeben}</h1>
-<p>${e.vencidas ? h`<a class="alerta" href="/?area=cobros" data-suave>${t.vencidoDe(dinero(e.vencido, idioma), e.vencidas)}</a>` : h`<span class="suave">${t.alDia}</span>`}</p></header>
+<section class="sala"><header class="cifra" id="cifra"><h1>${o.debe ? h`<span>${t.teDeben}</span> ${dinero(o.debe, idioma).replace(/\.00$/, "")}` : t.nadaDeben}</h1>
+<p>${o.vencidas ? h`<a class="alerta" href="/?area=cobros" data-suave>${t.vencidoDe(dinero(o.vencido, idioma), o.vencidas)}</a>` : h`<span class="suave">${t.alDia}</span>`}</p></header>
 <div class="escena"><canvas role="img" aria-label="${t.oficina}" hidden></canvas>
-<ul class="areas" id="areas">${e.lista.map((x) => h`<li class="de-${x.area}" data-area="${x.area}"><a href="/?area=${x.area}" data-suave${x.area === area && h([' aria-current="true"'])}><span class="placa">${dibujo(x.area)}${t.areas[x.area].nombre}</span>${x.paraTi > 0 && h`<b class="parati">${t.paraTi(x.paraTi)}</b>`}<span class="persona"><strong>${t.areas[x.area].quien}</strong>${!x.paraTi && h`<span class="estado ${x.estado}">${t.estados[x.estado]}</span>`}</span><span class="resumen${x.alerta && " alerta"}">${x.linea}</span></a></li>`)}</ul></div>
+<ul class="areas" id="areas">${areas.map((x) => h`<li class="de-${x.area}" data-area="${x.area}"><a href="/?area=${x.area}" data-suave${x.area === area && h([' aria-current="true"'])}><span class="placa">${dibujo(x.area)}${t.areas[x.area].nombre}</span>${x.paraTi > 0 && h`<b class="parati">${t.paraTi(x.paraTi)}</b>`}<span class="persona"><strong>${t.areas[x.area].quien}</strong>${!x.paraTi && h`<span class="estado ${x.estado}">${t.estados[x.estado]}</span>`}</span><span class="resumen${x.alerta && " alerta"}">${x.linea}</span></a></li>`)}</ul></div>
 <div class="charla" id="charla">${conversacion.length > 0 && h`<div class="conversacion"><div class="charla-tope"><strong>${t.hablarCon(quien)}</strong><span class="fila"><a href="/tareas">${t.masTareas}</a><a href="${ruta}" data-suave>${t.cerrar}</a></span></div><ul data-charla aria-live="polite">${conversacion.map((x) => tarea(x, idioma, { ruta }))}</ul></div>`}
 ${!conversacion.length && !area && h`<div class="fichas">${EN_INICIO.map((r) => pregunta(r, t, { ruta }))}</div>`}
-<form class="caja" method="post" action="/preguntar" data-pensando="${t.trabajando}">${oculto("clave", clave)}${oculto("ruta", ruta)}${oculto("area", area ?? "nora")}<label><span>${t.hablarCon(quien)}</span><textarea name="texto" rows="1" maxlength="600" required placeholder="${t.hablarEj}"></textarea></label><button>${t.enviar}</button></form></div></section>
-<aside class="lado" id="lado">${mio ? panelArea(area, { idioma, t, datos: mio.datos, pendientes, estado: mio.estado, ruta }) : h`<h2>${t.decision}${pendientes.length > 0 && h` <b class="cuenta">${pendientes.length}</b>`}</h2>${pendientes.length ? h`<ul class="tarjetas">${pendientes.map((d) => decision(d, idioma, ruta))}</ul>` : h`<p class="suave">${t.decisionVacio}</p>`}${avisoVersion(novedad, idioma)}`}</aside></div>`;
+<form class="caja de-${area ?? "nora"}" method="post" action="/preguntar" data-pensando="${t.trabajando}">${oculto("clave", clave)}${oculto("ruta", ruta)}${oculto("area", area ?? "nora")}<label><span>${t.hablarCon(quien)}</span><textarea name="texto" rows="1" maxlength="600" required placeholder="${t.hablarEj}"></textarea></label><button>${t.enviar}</button></form>
+<a class="afuera" href="/negocio#chatgpt">${t.desdeChatgpt}</a></div></section>
+<aside class="lado" id="lado">${mio ? panelArea(mio, { idioma, t, pendientes, ruta }) : h`${dia(o.ronda, t)}<section><h2>${t.decision}${pendientes.length > 0 && h` <b class="cuenta">${pendientes.length}</b>`}</h2>${pendientes.length ? h`<ul class="tarjetas">${pendientes.map((d) => decision(d, idioma, ruta))}</ul>` : h`<p class="suave">${t.decisionVacio}</p>`}</section>${avisoVersion(novedad, idioma)}${equipo(areas, idioma, t)}`}</aside></div>`;
 }
 
 export function paginaTareas({ idioma, tareas }) {
   const t = TEXTOS[idioma];
-  return h`<div class="cabeza"><div><h1>${t.tareas}</h1><p class="suave">${t.tareasTexto}</p></div><a class="boton" href="/">${t.irOficina}</a></div>
-${tareas.length ? h`<ul class="todas">${tareas.map((x) => h`${tarea(x, idioma, { ruta: "/tareas", conArea: true })}${x.estado !== "trabajando" && h`<li class="quitar">${forma("/tarea/quitar", { tarea: x.tarea_id }, h`<button class="texto">${t.quitarTarea}</button>`)}</li>`}`)}</ul>` : h`<p class="suave" style="margin-top:2rem">${t.sinTareas}</p>`}`;
+  return h`<div class="cabeza banda"><div><h1>${t.tareas}</h1><p class="suave">${t.tareasTexto}</p></div><a class="boton" href="/">${t.irOficina}</a></div>
+${tareas.length ? h`<ul class="todas">${tareas.map((x) => h`${tarea(x, idioma, { ruta: "/tareas" })}${x.estado !== "trabajando" && h`<li class="quitar">${forma("/tarea/quitar", { tarea: x.tarea_id }, h`<button class="texto">${t.quitarTarea}</button>`)}</li>`}`)}</ul>` : h`<p class="suave" style="margin-top:2rem">${t.sinTareas}</p>`}`;
 }

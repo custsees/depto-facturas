@@ -56,9 +56,9 @@ export async function cargarEjemplos(db, ownerId, { idioma, zona }) {
     for (const [dia, importe, metodo] of pagos) await registrarPago(db, ownerId, id, { fecha: sumarDias(hoy, dia), importe, metodo }, hoy, null);
     ids.push(id);
   }
-  await crearBorrador(db, ownerId, datos("Consultorio de Muestra", "es", 0, 15, [t.borrador]), "persona", { ejemplo: 1 });
+  await crearBorrador(db, ownerId, datos("Consultorio de Muestra", "es", 0, 15, [t.borrador]), "asistente", { ejemplo: 1 });
   const pendiente = await leerFactura(db, ownerId, ids[1], hoy);
-  await guardarRecordatorio(db, ownerId, ids[1], recordatorio(pendiente, negocio, hoy), "persona");
+  await guardarRecordatorio(db, ownerId, ids[1], recordatorio(pendiente, negocio, hoy), "asistente");
   const cuentas = [[9, "1100", "mes"], [14, "185", "mes"], [3, "320", "semana"]];
   for (const [i, [dia, importe, repite]] of cuentas.entries()) {
     await agregarCuenta(db, ownerId, { nombre: t.cuentas[i], importe, vence: sumarDias(hoy, dia), repite }, { ejemplo: 1 });

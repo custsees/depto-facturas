@@ -1,6 +1,11 @@
 import { dinero, sumarDias } from "../dinero.js";
 import { TEXTOS, fecha, fechaCorta } from "../textos.js";
 import { forma, h } from "./html.js";
+import { rotulo } from "./oficina.js";
+
+// Each status takes the color of the area that works on it.
+const DE_SITUACION = { borrador: "facturas", vencida: "cobros", pagada: "pagos", parcial: "pagos" };
+const situacion = (f, t) => h`<span class="situacion${DE_SITUACION[f.situacion] && ` de-${DE_SITUACION[f.situacion]}`}">${t.situaciones[f.situacion]}</span>`;
 
 const FILTROS = {
   abiertas: (f) => f.estado === "aprobada" && f.saldo > 0,
@@ -16,9 +21,9 @@ export function lista({ idioma, facturas, ver, para }) {
   const filas = facturas.filter(FILTROS[filtro]);
   const titulo = { pago: t.acciones.pago, recordatorio: t.acciones.recordar }[para] ?? t.facturas;
   const destino = { pago: "#pago", recordatorio: "#recordatorio" }[para] ?? "";
-  return h`<div class="cabeza"><h1>${titulo}</h1><a class="boton" href="/facturas/nueva">${t.nuevaFactura}</a></div>
+  return h`<div class="cabeza banda"><h1>${titulo}</h1><a class="boton" href="/facturas/nueva">${t.nuevaFactura}</a></div>
 ${!para && h`<nav class="filtros" aria-label="${t.facturas}">${Object.keys(FILTROS).map((id) => h`<a href="/facturas?ver=${id}"${id === filtro && h([' aria-current="true"'])}>${t.filtros[id]} ${facturas.filter(FILTROS[id]).length}</a>`)}</nav>`}
-${filas.length ? h`<ul class="lista">${filas.map((f) => h`<li><a class="renglon" href="/factura/${f.factura_id}${destino}"><strong>${f.cliente}</strong><strong class="num">${dinero(f.estado === "aprobada" && f.saldo > 0 ? f.saldo : f.total_centavos, idioma)}</strong><span class="suave">${f.codigo} · ${f.situacion === "vencida" ? t.vencio : t.vence} ${fechaCorta(f.vence, idioma)}</span><span class="${f.situacion === "vencida" ? "alerta" : "suave"}">${t.situaciones[f.situacion]}${f.pagado > 0 && f.saldo > 0 && ` · ${t.de} ${dinero(f.total_centavos, idioma)}`}</span></a></li>`)}</ul>` : h`<p class="suave" style="margin-top:1.5rem">${t.listaVacia}</p>`}`;
+${filas.length ? h`<ul class="lista">${filas.map((f) => h`<li><a class="renglon" href="/factura/${f.factura_id}${destino}"><strong>${f.cliente}</strong><strong class="num">${dinero(f.estado === "aprobada" && f.saldo > 0 ? f.saldo : f.total_centavos, idioma)}</strong><span class="suave">${f.codigo} · ${f.situacion === "vencida" ? t.vencio : t.vence} ${fechaCorta(f.vence, idioma)}</span><span class="suave">${situacion(f, t)}${f.pagado > 0 && f.saldo > 0 && ` ${t.de} ${dinero(f.total_centavos, idioma)}`}</span></a></li>`)}</ul>` : h`<p class="suave" style="margin-top:1.5rem">${t.listaVacia}</p>`}`;
 }
 
 const linea = (p, i, t) =>
@@ -42,7 +47,7 @@ export function formulario({ idioma, negocio, hoy, clientes, datos, factura, cla
 <p class="num" data-total="${idioma}" aria-live="polite" hidden>${t.totalAhora}: <strong></strong></p>
 <label>${t.nota}<input name="nota" maxlength="400" value="${d.nota}"></label><div class="fila"><button>${t.guardarBorrador}</button><a href="${factura ? `/factura/${factura.factura_id}` : "/facturas"}">${t.volver}</a></div>`;
   const campos = factura ? { factura: factura.factura_id, version: factura.version } : { clave };
-  return h`<div class="cabeza"><h1>${factura ? t.editarFactura : t.nuevaFactura}</h1></div><div class="corta formulario" style="max-width:46rem;margin-top:1.5rem">${forma(factura ? "/factura/editar" : "/facturas/nueva", campos, h`<div class="pila" style="display:grid;gap:.75rem">${cuerpo}</div>`)}</div>`;
+  return h`<div class="cabeza banda"><h1>${factura ? t.editarFactura : t.nuevaFactura}</h1></div><div class="corta formulario" style="max-width:46rem;margin-top:1.5rem">${forma(factura ? "/factura/editar" : "/facturas/nueva", campos, h`<div class="pila" style="display:grid;gap:.75rem">${cuerpo}</div>`)}</div>`;
 }
 
 export const datosDe = (f) => ({
@@ -67,7 +72,7 @@ function recordatorios(f, idioma, t, negocio) {
   const otros = f.recordatorios.filter((r) => r !== espera && r !== listo);
   const asunto = encodeURIComponent(`${TEXTOS[f.cliente_idioma].factura} ${f.codigo} · ${negocio.nombre}`);
   const copia = t.pedidoCopia(f, dinero(f.saldo, idioma));
-  return h`<section id="recordatorio" class="pila"><h2>${t.recordatorio}</h2>
+  return h`<section id="recordatorio" class="pila">${rotulo("cobros", t.recordatorio)}
 ${listo && h`<p class="cita">${listo.texto}</p><p>${t.listoEnviar}</p><div class="fila">${f.telefono && h`<a class="boton" target="_blank" rel="noreferrer" href="${enlaceWhatsapp(f.telefono, listo.texto)}">${t.porWhatsapp}</a>`}${f.correo && h`<a class="boton" href="mailto:${encodeURIComponent(f.correo).replace("%40", "@")}?subject=${asunto}&body=${encodeURIComponent(listo.texto)}">${t.porCorreo}</a>`}<button class="claro" type="button" data-copiar="${listo.texto}" data-listo="${t.copiado}">${t.copiar}</button>${forma("/recordatorio/enviado", { recordatorio: listo.recordatorio_id }, h`<button class="claro">${t.yaEnvie}</button>`)}</div>`}
 ${espera && h`${forma("/recordatorio/aprobar", { recordatorio: espera.recordatorio_id, version: espera.version }, h`<label>${t.textoRecordatorio}<small>${t.preparo[espera.creado_por]}</small><textarea name="texto" maxlength="900" required>${espera.texto}</textarea></label><div class="fila" style="margin-top:.75rem"><button>${t.aprobarTexto}</button><button class="texto" formaction="/recordatorio/rechazar" formnovalidate>${t.rechazar}</button></div>`)}`}
 ${!espera && !listo && f.saldo > 0 && h`<p class="suave">${t.sinRecordatorio}</p>${forma("/recordatorio/preparar", { factura: f.factura_id }, h`<button>${t.prepararRecordatorio}</button>`)}`}
@@ -80,11 +85,11 @@ export function detalle({ idioma, negocio, hoy, f, clave }) {
   const borrador = f.estado === "borrador";
   const aprobada = f.estado === "aprobada";
   const confirmados = f.pagos.some((p) => p.estado === "confirmado");
-  const pagos = h`<section id="pago" class="pila"><h2>${t.pagos}</h2>${f.pagos.length ? h`<ul class="lista">${f.pagos.map((p) => h`<li><div class="renglon"><strong class="num">${dinero(p.importe_centavos, idioma)}</strong><span class="suave">${t.estadosPago[p.estado]}</span><span class="suave">${fechaCorta(p.fecha, idioma)}${p.metodo && ` · ${p.metodo}`}</span></div>
+  const pagos = h`<section id="pago" class="pila">${rotulo("pagos", t.pagos)}${f.pagos.length ? h`<ul class="lista">${f.pagos.map((p) => h`<li><div class="renglon"><strong class="num">${dinero(p.importe_centavos, idioma)}</strong><span class="suave">${t.estadosPago[p.estado]}</span><span class="suave">${fechaCorta(p.fecha, idioma)}${p.metodo && ` · ${p.metodo}`}</span></div>
 ${p.estado === "propuesto" && h`<div class="fila" style="margin-top:.6rem">${forma("/pago/confirmar", { pago: p.pago_id }, h`<button>${t.confirmar}</button>`)}${forma("/pago/quitar", { pago: p.pago_id }, h`<button class="texto">${t.rechazar}</button>`)}</div>`}
 ${p.estado === "confirmado" && h`<details><summary>${t.anularPago}</summary><div>${forma("/pago/quitar", { pago: p.pago_id }, h`<button class="claro">${t.anularPago}</button>`)}</div></details>`}</li>`)}</ul>` : h`<p class="suave">${t.sinPagos}</p>`}
 ${f.saldo > 0 && h`<h3>${t.anotarPago}</h3>${forma("/pago/registrar", { factura: f.factura_id, clave }, h`<div class="campos"><label>${t.monto}<input name="importe" inputmode="decimal" maxlength="14" required value="${(f.saldo / 100).toFixed(2)}"></label><label>${t.fecha}<input name="fecha" type="date" max="${hoy}" required value="${hoy}"></label><label>${t.metodo}<input name="metodo" maxlength="40" placeholder="${t.metodoEj}"></label></div><button style="margin-top:.75rem">${t.guardarPago}</button>`)}`}</section>`;
-  return h`<div class="cabeza"><div><p class="suave">${f.codigo} · ${t.situaciones[f.situacion]}</p><h1>${f.cliente}</h1><p class="${f.situacion === "vencida" ? "alerta" : "suave"}">${f.situacion === "vencida" ? t.vencio : t.vence} ${fecha(f.vence, idioma)}</p></div>${aprobada && h`<a class="boton claro" href="/factura/${f.factura_id}/imprimir">${t.imprimir}</a>`}</div>
+  return h`<div class="cabeza banda"><div><p class="suave">${f.codigo} · ${t.situaciones[f.situacion]}</p><h1>${f.cliente}</h1><p class="${f.situacion === "vencida" ? "alerta" : "suave"}">${f.situacion === "vencida" ? t.vencio : t.vence} ${fecha(f.vence, idioma)}</p></div>${aprobada && h`<a class="boton claro" href="/factura/${f.factura_id}/imprimir">${t.imprimir}</a>`}</div>
 <div class="dos"><div><section>${tabla(f, idioma, t)}${f.nota && h`<p class="cita">${f.nota}</p>`}
 ${borrador && h`<div class="pila" style="margin-top:1.5rem"><p class="suave">${t.aprobarNota}</p><div class="fila">${forma("/factura/aprobar", { factura: f.factura_id, version: f.version }, h`<button>${t.aprobarFactura}</button>`)}<a class="boton claro" href="/factura/${f.factura_id}/editar">${t.editar}</a>${forma("/factura/descartar", { factura: f.factura_id, version: f.version }, h`<button class="texto">${t.descartar}</button>`)}</div></div>`}</section>
 ${aprobada && f.saldo > 0 && recordatorios(f, idioma, t, negocio)}</div>

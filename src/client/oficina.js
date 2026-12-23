@@ -7,15 +7,15 @@ import {
 } from "./three.js";
 
 const PASO = 2.7;
-// Where each desk stands around Nora, and where its label goes: above the desk or to its right.
+// Where each desk stands around Nora, its color, the same as on the page, and where its label goes: above the desk or to its right.
 const MESAS = {
-  facturas: { lugar: [-1, 0], color: "#3f7fd6", piso: "#cfe0f7", piel: "#c98f66", lado: 0 },
-  cobros: { lugar: [0, -1], color: "#ee6a4d", piso: "#fbd8cf", piel: "#8d5a3b", lado: 0 },
-  pagos: { lugar: [-1, 1], color: "#2f9e6b", piso: "#cdeadb", piel: "#e0ac85", lado: -0.35 },
-  cuentas: { lugar: [1, -1], color: "#e0a126", piso: "#f8e6b9", piel: "#a86f4a", lado: 0.35 },
-  flujo: { lugar: [1, 1], color: "#8467d7", piso: "#dfd6f7", piel: "#70452c", lado: "derecha" },
+  facturas: { lugar: [-1, 0], color: "#0a74d6", piel: "#c98f66", lado: 0 },
+  cobros: { lugar: [0, -1], color: "#d4144a", piel: "#8d5a3b", lado: 0 },
+  pagos: { lugar: [-1, 1], color: "#12805a", piel: "#e0ac85", lado: -0.35 },
+  cuentas: { lugar: [1, -1], color: "#ffc21a", piel: "#a86f4a", lado: 0.35 },
+  flujo: { lugar: [1, 1], color: "#6d28d9", piel: "#70452c", lado: "derecha" },
 };
-const C = { blanco: "#ffffff", gris: "#c5d0cb", oscuro: "#25332e", hoja: "#4c9b62", tallo: "#e9efec", rojo: "#c9352b", marca: "#ff6b3d", oro: "#f0b63a", papel: "#fffdf6" };
+const C = { blanco: "#ffffff", gris: "#cfcfcf", oscuro: "#262626", hoja: "#4c9b62", tallo: "#efefef", rojo: "#c9152b", marca: "#ff7a1a", oro: "#f0b63a", papel: "#fffdf6" };
 
 export function crearOficina({ lienzo, marco, etiquetas, datos, quieta, oscura, alElegir }) {
   const pintor = new WebGLRenderer({ canvas: lienzo, alpha: true, antialias: true, powerPreference: "low-power" });
@@ -27,7 +27,7 @@ export function crearOficina({ lienzo, marco, etiquetas, datos, quieta, oscura, 
   const camara = new OrthographicCamera(-1, 1, 1, -1, 0.1, 60);
   const direccion = new Vector3(1, 0.84, 1).normalize();
   const oficina = new Group();
-  mundo.add(oficina, new AmbientLight("#ffffff", oscura ? 0.7 : 0.85), new HemisphereLight("#ffffff", "#cfdcd6", oscura ? 0.7 : 0.95));
+  mundo.add(oficina, new AmbientLight("#ffffff", oscura ? 0.7 : 0.85), new HemisphereLight("#ffffff", "#d8d8d8", oscura ? 0.7 : 0.95));
   const sol = new DirectionalLight("#fff6e8", oscura ? 1.5 : 1.75);
   sol.position.set(3, 10, -4);
   sol.castShadow = true;
@@ -78,10 +78,10 @@ export function crearOficina({ lienzo, marco, etiquetas, datos, quieta, oscura, 
     const base = y + sobre * unidad;
     dias.forEach((d, i) => {
       const largo = Math.max((Math.abs(d) / mayor) * unidad, 2);
-      p.fillStyle = d < 0 ? C.rojo : "#8467d7";
+      p.fillStyle = d < 0 ? C.rojo : MESAS.flujo.color;
       p.fillRect(x + (i * ancho) / dias.length, d < 0 ? base : base - largo, (ancho / dias.length) * 0.68, largo);
     });
-    p.fillStyle = "#9aa8a2";
+    p.fillStyle = "#9a9a9a";
     p.fillRect(x, base, ancho, 2);
   }
 
@@ -96,24 +96,24 @@ export function crearOficina({ lienzo, marco, etiquetas, datos, quieta, oscura, 
 
   // The floor, with a soft line between the desks.
   const LARGO = PASO * 3 + 0.5;
-  caja(oficina, material(oscura ? "#33443d" : "#dbe8e2"), [LARGO, 0.34, LARGO], [0, -0.19, 0], 0.16);
-  caja(oficina, material(oscura ? "#22302a" : "#b3c8be"), [LARGO - 0.12, 0.3, LARGO - 0.12], [0, -0.42, 0], 0.14);
-  const raya = material(oscura ? "#3d5048" : "#c6d6ce");
+  caja(oficina, material(oscura ? "#3a3a3a" : "#ececec"), [LARGO, 0.34, LARGO], [0, -0.19, 0], 0.16);
+  caja(oficina, material(oscura ? "#242424" : "#c4c4c4"), [LARGO - 0.12, 0.3, LARGO - 0.12], [0, -0.42, 0], 0.14);
+  const raya = material(oscura ? "#505050" : "#d2d2d2");
   for (const lado of [-0.5, 0.5]) {
     poner(oficina, new BoxGeometry(LARGO - 0.7, 0.006, 0.03), raya, 0, -0.017, lado * PASO).castShadow = false;
     poner(oficina, new BoxGeometry(0.03, 0.006, LARGO - 0.7), raya, lado * PASO, -0.017, 0).castShadow = false;
   }
 
-  const mesas = Object.entries(MESAS).map(([area, { lugar, color: original, piso: claro, piel, lado }], i) => {
+  const mesas = Object.entries(MESAS).map(([area, { lugar, color: original, piel, lado }], i) => {
     // The owner can choose the color of each area. The floor follows it.
     const color = datos.colores?.[area] ?? original;
-    const piso = datos.colores?.[area] ? new Color(color).lerp(new Color("#ffffff"), 0.72) : claro;
+    const piso = new Color(color).lerp(new Color("#ffffff"), 0.55);
     const grupo = new Group();
     grupo.position.set(lugar[0] * PASO, 0, lugar[1] * PASO);
     grupo.userData.area = area;
     oficina.add(grupo);
     const suyo = material(color);
-    const suelo = material(oscura ? new Color(piso).lerp(new Color(color), 0.45).multiplyScalar(0.7) : piso, { emissive: color, emissiveIntensity: 0 });
+    const suelo = material(oscura ? piso.lerp(new Color(color), 0.6).multiplyScalar(0.6) : piso, { emissive: color, emissiveIntensity: 0 });
     caja(grupo, suelo, [PASO - 0.3, 0.12, PASO - 0.3], [0, 0.04, 0], 0.1);
     // An L-shaped desk in the color of the area.
     caja(grupo, m.blanco, [1.75, 0.09, 0.72], [0, 0.78, 0.28]);
@@ -160,7 +160,7 @@ export function crearOficina({ lienzo, marco, etiquetas, datos, quieta, oscura, 
   const hojaMes = pintura(160, 160, (p) => {
     p.fillStyle = MESAS.cuentas.color;
     p.fillRect(0, 0, 160, 38);
-    p.fillStyle = "#c9d3ce";
+    p.fillStyle = "#d0d0d0";
     for (let k = 0; k < 20; k += 1) p.fillRect(14 + (k % 5) * 28, 52 + Math.floor(k / 5) * 26, 19, 17);
   });
   hojaMes.pintar();
@@ -190,7 +190,7 @@ export function crearOficina({ lienzo, marco, etiquetas, datos, quieta, oscura, 
   const sala = new Group();
   sala.userData.area = "nora";
   oficina.add(sala);
-  caja(sala, material(oscura ? "#5a3a2c" : "#ffe7dc"), [PASO - 0.1, 0.16, PASO - 0.1], [0, 0.06, 0], 0.1);
+  caja(sala, material(oscura ? "#7a4014" : "#ffd3ad"), [PASO - 0.1, 0.16, PASO - 0.1], [0, 0.06, 0], 0.1);
   const vidrio = new MeshStandardMaterial({ color: "#dff1ea", transparent: true, opacity: 0.32, roughness: 0.1, depthWrite: false });
   const borde = PASO / 2 - 0.12;
   for (const [medidas, lugar] of [[[borde * 2, 1.9, 0.04], [0, 1.08, -borde]], [[0.04, 1.9, borde * 2], [-borde, 1.08, 0]]]) {
@@ -198,10 +198,10 @@ export function crearOficina({ lienzo, marco, etiquetas, datos, quieta, oscura, 
   }
   for (const [x, z] of [[-1, -1], [1, -1], [-1, 1]]) caja(sala, m.blanco, [0.07, 2.0, 0.07], [x * borde, 1.1, z * borde], 0.02);
   const tablero = pintura(640, 330, (p, d) => {
-    p.fillStyle = "#56635e";
+    p.fillStyle = "#595959";
     letra(p, 600, 46);
     p.fillText(d.etiqueta, 36, 84, 568);
-    p.fillStyle = "#15211d";
+    p.fillStyle = "#0c0c0c";
     letra(p, 800, 132);
     p.fillText(d.monto.replace(/\.00$/, ""), 32, 232, 576);
     p.fillStyle = C.marca;
@@ -252,7 +252,7 @@ export function crearOficina({ lienzo, marco, etiquetas, datos, quieta, oscura, 
   oficina.add(sobre);
   let vuelo = null;
 
-  const LUZ = { espera: C.rojo, atencion: C.oro, trabajo: "#2fae72", libre: "#aebbb5" };
+  const LUZ = { espera: C.rojo, atencion: C.oro, trabajo: "#2fae72", libre: "#b5b5b5" };
   function vaciar(grupo) {
     for (const pieza of grupo.children) pieza.geometry.dispose();
     grupo.clear();

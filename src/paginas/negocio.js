@@ -1,9 +1,11 @@
 import { codigoDe } from "../datos/facturas.js";
 import { PERMISOS, ZONAS } from "../datos/negocio.js";
 import { dinero } from "../dinero.js";
+import { areaDeActo } from "../oficina.js";
 import { TEXTOS } from "../textos.js";
 import { VERSION } from "../version.js";
 import { forma, h, oculto } from "./html.js";
+import { dibujo } from "./oficina.js";
 
 const RECOMENDADO = {
   es: { nombre: "Mi negocio", zona: "America/Chicago", dias_pago: "15", formas_pago: "Zelle, efectivo o cheque", impuesto: "0", primer_numero: "1", saldo: "0", permiso: "lectura" },
@@ -52,16 +54,17 @@ function acto(a, idioma, zona, t) {
   const codigo = a.factura_id ? codigoDe(a) : "";
   // Status words are internal; the sentence already says what happened.
   const [antes, despues] = [a.antes, a.despues].map((v) => (/\d/.test(v) ? detalle(v, idioma) : ""));
-  return h`<li><p>${t.actos[a.accion] ?? a.accion}${codigo && h` · <a href="/factura/${a.factura_id}">${codigo}</a>`}</p><p class="suave">${t.por[a.quien]} · ${cuando}${(antes || despues) && ` · ${[antes, despues].filter(Boolean).join(" → ")}`}</p></li>`;
+  return h`<li class="acto de-${areaDeActo(a.accion)}"><span class="icono">${dibujo(areaDeActo(a.accion))}</span><div><p>${t.actos[a.accion] ?? a.accion}${codigo && h` · <a href="/factura/${a.factura_id}">${codigo}</a>`}</p><p class="suave">${t.por[a.quien]} · ${cuando}${(antes || despues) && ` · ${[antes, despues].filter(Boolean).join(" → ")}`}</p></div></li>`;
 }
 
 export function miNegocio({ idioma, negocio, actividad, conectado, datos }) {
   const t = TEXTOS[idioma];
   const valores = datos ?? { ...negocio, impuesto: String(negocio.impuesto_pb / 100) };
   const ids = ["nombre", "zona", "dias_pago", "formas_pago", "impuesto", "primer_numero", "permiso"];
-  return h`<div class="cabeza"><h1>${t.miNegocio}</h1></div><div class="dos"><section class="pila"><h2>${t.datos}</h2>
+  return h`<div class="cabeza banda"><h1>${t.miNegocio}</h1></div><div class="dos"><section class="pila"><h2>${t.datos}</h2>
 ${negocio.es_ejemplo ? h`<p>${t.ejemploAviso}</p><div class="fila"><a class="boton" href="/empezar">${t.empezarReal}</a>${forma("/ejemplos/quitar", {}, h`<button class="claro">${t.quitarEjemplos}</button>`)}</div>${forma("/permiso", {}, h`<div class="pila">${campo("permiso", negocio.permiso, t)}<button>${t.guardar}</button></div>`)}` : forma("/negocio/guardar", { idioma }, h`<div class="pila" style="display:grid;gap:1rem">${ids.map((id) => campo(id, valores[id], t))}<div><button>${t.guardar}</button></div></div>`)}</section>
 <div><section class="pila" id="equipo"><h2>${t.equipoIA}</h2>${conectado ? h`<p>${t.iaSi}</p>` : h`<p>${t.iaNo}</p><ol class="pasos-lista">${t.iaPasos.map((paso) => h`<li>${paso}</li>`)}</ol>`}<p class="suave">${t.iaPrivado}</p></section>
+<section class="pila" id="chatgpt"><h2>${t.chatgpt.titulo}</h2><p>${t.chatgpt.texto}</p><ul class="frases">${t.chatgpt.frases.map((frase) => h`<li class="frase"><code>${frase}</code><button class="claro" type="button" data-copiar="${frase}" data-listo="${t.copiado}">${t.copiar}</button></li>`)}</ul><p class="suave">${t.chatgpt.nota}</p></section>
 <section class="pila"><h2>${t.copia}</h2><p class="suave">${t.copiaTexto}</p><a class="boton claro" href="/copia" download>${t.descargar}</a></section>
 <section class="pila"><h2>${t.version.seccion}</h2><p class="suave">${t.version.tienes(VERSION)}</p><a class="boton claro" href="/actualizar">${t.version.ver}</a></section>
 <section class="pila"><h2>${t.noPoner}</h2><p class="suave">${t.noPonerTexto}</p></section>

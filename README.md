@@ -10,7 +10,7 @@ A private finance office for [ChatGPT Sites](https://learn.chatgpt.com/docs/site
 
 ## What it does
 
-One page shows a 3D finance office with five areas around Nora, who coordinates it. Tap an area to see its numbers and what it can do.
+One page shows a 3D finance office with five areas around Nora, who coordinates it. Each area has its own color, the same in the drawing, the lists and its pages. Tap one to see its numbers and what it can do.
 
 - **Invoices:** drafts, exact totals, automatic numbers, and a page to print or save as PDF in the customer's language.
 - **Collections:** who owes, since when, and reminders in the customer's language. The person approves each one and sends it from their own WhatsApp or email.
@@ -18,7 +18,7 @@ One page shows a 3D finance office with five areas around Nora, who coordinates 
 - **Bills:** what the business has to pay and when, including the ones that repeat.
 - **Cash flow:** money expected in and out over the next 30 days. Overdue invoices stay apart, because nobody knows when they will be paid.
 
-Everything that waits for a decision appears under **Te necesita**. One backup file holds everything and restores into an empty office.
+**Tu día** says what to do today: bills about to be due, overdue invoices without a reminder, and days when money runs short. Everything that waits for a decision appears under **Necesita tu decisión**. One backup file holds everything and restores into an empty office. The page can be white or black.
 
 ## Questions and tasks
 
@@ -26,7 +26,7 @@ Everything that waits for a decision appears under **Te necesita**. One backup f
 | --- | --- | --- |
 | One-tap questions | Nothing. The site calculates the answer | None |
 | Free questions and tasks, on the page | The owner's OpenAI key, saved as the secret `OPENAI_API_KEY` | Billed by OpenAI by use |
-| Tasks from a ChatGPT chat | The site's plugin, installed in ChatGPT | Included in the plan |
+| Questions and tasks from any ChatGPT chat | The site's plugin, installed in ChatGPT | Included in the plan |
 
 On the page, the site's server calls OpenAI's [Responses API](https://developers.openai.com/api/docs/guides/migrate-to-responses) with `store: false`. The question, recent answers and the records it needs go to OpenAI. The key never reaches the browser. The site stops at 60 of these questions a day. Set a hard spending limit at OpenAI too. Without a key, free questions wait under **Tareas** until ChatGPT answers them.
 

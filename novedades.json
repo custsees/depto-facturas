@@ -5,16 +5,22 @@
     "tipo": "novedad",
     "datos": "agrega",
     "es": {
-      "titulo": "Tú decides cuándo actualizar",
+      "titulo": "Colores por área, tu día y tú decides cuándo actualizar",
       "cambios": [
+        "Cada área tiene su color en toda la oficina, y la página puede ser blanca o negra.",
+        "Tu día: lo que conviene hacer hoy, en un solo lugar.",
+        "Desde ChatGPT puedes preguntar qué está pasando en cada área.",
         "Tu oficina te avisa cuando hay una versión nueva y te dice qué trae.",
         "Puedes instalarla, dejarla para después o saltarla.",
         "Tus colores, nombres y textos van en una carpeta que las actualizaciones no tocan."
       ]
     },
     "en": {
-      "titulo": "You decide when to update",
+      "titulo": "A color for each area, your day, and you decide when to update",
       "cambios": [
+        "Each area has its own color across the office, and the page can be white or black.",
+        "Your day: what to do today, in one place.",
+        "From ChatGPT you can ask what is happening in each area.",
         "Your office tells you when there is a new version and what it brings.",
         "You can install it, leave it for later or skip it.",
         "Your colors, names and texts go in a folder that updates never touch."
