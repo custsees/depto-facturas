@@ -86,6 +86,7 @@ test("without internet the page opens, and does not insist", async () => {
   publicadas = null;
   for (let i = 0; i < 2; i += 1) assert.match(await pagina(), /Todavía no pudimos leer la lista/);
   assert.equal(pedidos, 1);
+  assert.equal((await s.herramienta("ver_versiones"))[1], true);
 });
 
 test("a feature's address can only be inside the office", async () => {

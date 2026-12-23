@@ -232,7 +232,8 @@ async function contarVersiones(db, ownerId, idioma, cuales = "todas") {
     await buscarActualizacion(db, ownerId).catch((error) => console.warn("No se revisaron las versiones:", error?.message));
     a = await leerActualizacion(db, ownerId);
   }
-  if (!a.historia.length) throw new Aviso("sin_versiones");
+  // Without the list, a count would say that the office does nothing.
+  if (a.incompleta) throw new Aviso("sin_versiones");
   const { direccion } = await leerPreferencias(db, ownerId);
   const t = TEXTOS[idioma].version;
   const version = (x) => ({
