@@ -2,6 +2,7 @@ import { codigoEstimado, DIAS_VALE } from "../datos/estimados.js";
 import { enlaceParaPagar } from "../datos/negocio.js";
 import { dinero, sumarDias } from "../dinero.js";
 import { TEXTOS, fecha, fechaCorta, mensajeFactura } from "../textos.js";
+import { cabeEnPdf, hacerPdf } from "../pdf.js";
 import { forma, h } from "./html.js";
 import { rotulo } from "./oficina.js";
 
@@ -74,9 +75,20 @@ export const datosDe = (f) => ({
 // What is still missing of the deposit. In an estimate, all of it.
 const depositoPendiente = (d) => d.falta_deposito ?? d.deposito_centavos;
 
+// The lines under the table: what it is, how much, and if it is the main one.
+const totales = (f, idioma, t) =>
+  [
+    f.impuesto_centavos > 0 && [t.subtotal, f.subtotal_centavos],
+    f.impuesto_centavos > 0 && [`${t.impuesto} ${f.impuesto_pb / 100}%`, f.impuesto_centavos],
+    [t.total, f.total_centavos, !f.pagado],
+    f.pagado > 0 && [t.pagado, f.pagado],
+    f.pagado > 0 && [t.saldo, f.saldo, true],
+    depositoPendiente(f) > 0 && [t.depositoCorto, depositoPendiente(f)],
+  ].filter(Boolean).map(([que, centavos, grande]) => [que, dinero(centavos, idioma), grande]);
+
 export const tabla = (f, idioma, t) =>
   h`<table><thead><tr><th>${t.descripcion}</th><th class="n">${t.cantidad}</th><th class="n">${t.precio}</th><th class="n">${t.total}</th></tr></thead><tbody>${f.partidas.map((p) => h`<tr><td>${p.descripcion}</td><td class="n">${p.cantidad_centesimas / 100}</td><td class="n">${dinero(p.precio_centavos, idioma)}</td><td class="n">${dinero(p.importe_centavos, idioma)}</td></tr>`)}</tbody></table>
-<div class="totales">${f.impuesto_centavos > 0 && h`<div><span>${t.subtotal}</span><span>${dinero(f.subtotal_centavos, idioma)}</span></div><div><span>${t.impuesto} ${f.impuesto_pb / 100}%</span><span>${dinero(f.impuesto_centavos, idioma)}</span></div>`}<div${!f.pagado && h([' class="grande"'])}><span>${t.total}</span><span>${dinero(f.total_centavos, idioma)}</span></div>${f.pagado > 0 && h`<div><span>${t.pagado}</span><span>${dinero(f.pagado, idioma)}</span></div><div class="grande"><span>${t.saldo}</span><span>${dinero(f.saldo, idioma)}</span></div>`}${depositoPendiente(f) > 0 && h`<div><span>${t.depositoCorto}</span><span>${dinero(depositoPendiente(f), idioma)}</span></div>`}</div>`;
+<div class="totales">${totales(f, idioma, t).map(([que, cuanto, grande]) => h`<div${grande && h([' class="grande"'])}><span>${que}</span><span>${cuanto}</span></div>`)}</div>`;
 
 // wa.me needs the country code. Ten digits means a U.S. number.
 export const enlaceWhatsapp = (telefono, texto) => {
@@ -90,8 +102,8 @@ const asuntoDe = (f, negocio) => `${TEXTOS[f.cliente_idioma].factura} ${f.codigo
 const botonesDeEnvio = (d, texto, asunto, t) =>
   h`${d.telefono && h`<a class="boton" target="_blank" rel="noreferrer" href="${enlaceWhatsapp(d.telefono, texto)}">${t.porWhatsapp}</a>`}${d.correo && h`<a class="boton" href="mailto:${encodeURIComponent(d.correo).replace("%40", "@")}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(texto)}">${t.porCorreo}</a>`}<button class="claro" type="button" data-copiar="${texto}" data-listo="${t.copiado}">${t.copiar}</button>`;
 
-export const enviarDocumento = ({ d, titulo, texto, asunto, imprimir, t }) =>
-  h`<section id="enviar" class="pila">${rotulo("facturas", titulo)}<p>${t.enviarTexto}</p><p class="cita">${texto}</p><div class="fila">${botonesDeEnvio(d, texto, asunto, t)}</div><p class="suave">${t.enviarPdf} <a href="${imprimir}">${t.imprimir}</a></p></section>`;
+export const enviarDocumento = ({ d, titulo, texto, asunto, pdf, t }) =>
+  h`<section id="enviar" class="pila">${rotulo("facturas", titulo)}<p>${t.enviarTexto}</p><p class="cita">${texto}</p><div class="fila">${botonesDeEnvio(d, texto, asunto, t)}</div>${pdf && h`<p class="suave">${t.enviarPdf}</p><p>${pdf}</p>`}</section>`;
 
 function recordatorios(f, idioma, t, negocio) {
   const espera = f.recordatorios.find((r) => r.estado === "pendiente");
@@ -119,24 +131,46 @@ ${f.saldo > 0 && h`<h3>${t.anotarPago}</h3>${forma("/pago/registrar", { factura:
   return h`<div class="cabeza banda"><div><p class="suave">${f.codigo} · ${t.situaciones[f.situacion]}</p><h1>${f.cliente}</h1><p class="${f.situacion === "vencida" ? "alerta" : "suave"}">${f.situacion === "vencida" ? t.vencio : t.vence} ${fecha(f.vence, idioma)}</p>${f.estimado && h`<p>${t.vieneDe} <a href="/estimado/${f.estimado.estimado_id}">${codigoEstimado(f.estimado)}</a></p>`}</div>${aprobada && h`<a class="boton claro" href="/factura/${f.factura_id}/imprimir">${t.imprimir}</a>`}</div>
 <div class="dos"><div><section>${tabla(f, idioma, t)}${f.nota && h`<p class="cita">${f.nota}</p>`}
 ${borrador && h`<div class="pila" style="margin-top:1.5rem"><p class="suave">${t.aprobarNota}</p><div class="fila">${forma("/factura/aprobar", { factura: f.factura_id, version: f.version }, h`<button>${t.aprobarFactura}</button>`)}<a class="boton claro" href="/factura/${f.factura_id}/editar">${t.editar}</a>${forma("/factura/descartar", { factura: f.factura_id, version: f.version }, h`<button class="texto">${t.descartar}</button>`)}</div></div>`}</section>
-${aprobada && f.saldo > 0 && h`${enviarDocumento({ d: f, titulo: t.enviarFactura, texto: mensajeFactura(f, negocio), asunto: asuntoDe(f, negocio), imprimir: `/factura/${f.factura_id}/imprimir`, t })}${recordatorios(f, idioma, t, negocio)}`}</div>
+${aprobada && f.saldo > 0 && h`${enviarDocumento({ d: f, titulo: t.enviarFactura, texto: mensajeFactura(f, negocio), asunto: asuntoDe(f, negocio), pdf: enlacePdf(negocio, hojaFactura(f), t, "claro"), t })}${recordatorios(f, idioma, t, negocio)}`}</div>
 ${(aprobada || f.pagos.length > 0) && h`<div>${pagos}${aprobada && !confirmados && h`<section><details><summary>${t.anular}</summary><div class="pila"><p class="suave">${t.anularNota}</p>${forma("/factura/anular", { factura: f.factura_id }, h`<button class="claro">${t.anular}</button>`)}</div></details></section>`}</div>`}</div>`;
 }
 
-// The sheet the customer receives, in their own language: an invoice or an estimate. "pagar" is the amount of the
-// payment button, if there is one.
-export function hoja({ idioma, negocio, logo, d, volver, titulo, vence, para, pagar, pie }) {
+// What the sheet for the customer says, in their own language. The page to print and the PDF file both come from here.
+// "pagar" is the amount of the payment button, if there is one.
+export const hojaFactura = (f) => {
+  const t = TEXTOS[f.cliente_idioma];
+  return { d: f, ruta: `/factura/${f.factura_id}`, titulo: `${t.factura} ${f.codigo}`, vence: t.vence, para: t.para, pagar: f.falta_deposito || f.saldo };
+};
+
+const botonDePago = ({ negocio, d, pagar }) => {
+  const enlace = pagar > 0 && enlaceParaPagar(negocio, pagar);
+  const t = TEXTOS[d.cliente_idioma];
+  return enlace && { enlace, texto: t.pagarEnLinea, monto: `${depositoPendiente(d) > 0 ? t.depositoCorto : t.saldo}: ${dinero(pagar, d.cliente_idioma)}` };
+};
+
+const hayPdf = (negocio, d) => cabeEnPdf(negocio.nombre, negocio.formas_pago, d.cliente, d.nota, ...d.partidas.map((p) => p.descripcion));
+export const enlacePdf = (negocio, { d, ruta }, t, clase = "") => hayPdf(negocio, d) && h`<a class="boton${clase && ` ${clase}`}" href="${ruta}/pdf" download data-pdf>${t.descargarPdf}</a>`;
+
+export function impresa({ idioma, negocio, logo, hoja }) {
+  const { d, ruta, titulo, vence, para, firma } = hoja;
   const lengua = d.cliente_idioma;
   const t = TEXTOS[lengua];
   const mio = TEXTOS[idioma];
-  const enlace = pagar > 0 && enlaceParaPagar(negocio, pagar);
-  return h`<div class="fila noimprime" style="margin-top:1.5rem"><button type="button" data-imprimir hidden>${mio.imprimirBoton}</button><a href="${volver}">${mio.volver}</a></div>
+  const pago = botonDePago({ negocio, ...hoja });
+  return h`<div class="fila noimprime" style="margin-top:1.5rem">${enlacePdf(negocio, hoja, mio)}<button class="claro" type="button" data-imprimir hidden>${mio.imprimirBoton}</button><a href="${ruta}">${mio.volver}</a></div>
 <article class="papel" lang="${lengua}"><header><div>${logo && h`<img class="logo" src="${logo}" alt="">`}<h1>${negocio.nombre}</h1></div><div><h2>${titulo}</h2><p>${fecha(d.emision, lengua)}</p><p><strong>${vence} ${fecha(d.vence, lengua)}</strong></p></div></header><p class="suave">${para}</p><p><strong>${d.cliente}</strong></p>${tabla(d, lengua, t)}
-${enlace && h`<p class="pagar"><a href="${enlace}" target="_blank" rel="noreferrer">${t.pagarEnLinea}</a><span><strong class="num">${depositoPendiente(d) > 0 ? t.depositoCorto : t.saldo}: ${dinero(pagar, lengua)}</strong><br><span class="direccion">${enlace}</span></span></p>`}
-${negocio.formas_pago && h`<p style="margin-top:2rem"><strong>${t.formas}:</strong> ${negocio.formas_pago}</p>`}${d.nota && h`<p style="margin-top:.75rem">${d.nota}</p>`}${pie}</article>`;
+${pago && h`<p class="pagar"><a href="${pago.enlace}" target="_blank" rel="noreferrer">${pago.texto}</a><span><strong class="num">${pago.monto}</strong><br><span class="direccion">${pago.enlace}</span></span></p>`}
+${negocio.formas_pago && h`<p style="margin-top:2rem"><strong>${t.formas}:</strong> ${negocio.formas_pago}</p>`}${d.nota && h`<p style="margin-top:.75rem">${d.nota}</p>`}${firma && h`<p class="firma"><span>${firma[0]}</span><span>${firma[1]}</span></p>`}</article>`;
 }
 
-export function impresa({ negocio, logo, f, idioma }) {
-  const t = TEXTOS[f.cliente_idioma];
-  return hoja({ idioma, negocio, logo, d: f, volver: `/factura/${f.factura_id}`, titulo: `${t.factura} ${f.codigo}`, vence: t.vence, para: t.para, pagar: f.falta_deposito || f.saldo });
+// The same sheet as a file, or nothing if it has letters the file can't draw.
+export function enPdf({ negocio, logo, hoja }) {
+  const { d, vence } = hoja;
+  if (!hayPdf(negocio, d)) return null;
+  const lengua = d.cliente_idioma;
+  const t = TEXTOS[lengua];
+  return hacerPdf({
+    ...hoja, negocio, logo, fecha: fecha(d.emision, lengua), vence: `${vence} ${fecha(d.vence, lengua)}`, columnas: [t.descripcion, t.cantidad, t.precio, t.total],
+    totales: totales(d, lengua, t), pagar: botonDePago({ negocio, ...hoja }), formas: negocio.formas_pago && `${t.formas}: ${negocio.formas_pago}`,
+  });
 }

@@ -12,7 +12,7 @@ A private finance office for [ChatGPT Sites](https://learn.chatgpt.com/docs/site
 
 One page shows a 3D finance office with five areas around Nora, who coordinates it. Each area has its own color, the same in the drawing, the lists and its pages. Tap one to see its numbers and what it can do.
 
-- **Invoices:** drafts, exact totals, automatic numbers, and a page to print or save as PDF in the customer's language, with the owner's logo.
+- **Invoices:** drafts, exact totals, automatic numbers, and a page to print or a PDF to download, in the customer's language, with the owner's logo.
 - **Estimates:** a price before the invoice, with a message ready to send. The owner notes the customer's answer, and one tap turns a yes into an invoice.
 - **Deposits:** an amount or a part of the total, on estimates and invoices. Any payment counts toward it.
 - **Collections:** who owes, since when, and reminders in the customer's language. The person approves each one and sends it from their own WhatsApp or email.

@@ -4,7 +4,8 @@ import { beforeEach, test } from "node:test";
 import { enlaceParaPagar, enlacesAjenos } from "../src/datos/negocio.js";
 import { aDeposito, hoyEn, sumarDias } from "../src/dinero.js";
 import { TEXTOS, mensajeEstimado, recordatorio } from "../src/textos.js";
-import { NEGOCIO, crearSitio, factura } from "./apoyo.mjs";
+import worker from "../src/index.js";
+import { NEGOCIO, SITIO, crearSitio, factura } from "./apoyo.mjs";
 
 const HOY = hoyEn("America/Chicago");
 let s;
@@ -131,6 +132,49 @@ test("the customer's sheet and message are in their language", async () => {
   assert.match((await s.ver("/factura/1/imprimir")).texto, /Still owed: \$775\.00/);
   await s.enviar("/pago/registrar", { factura: 1, importe: "775", fecha: HOY });
   assert.doesNotMatch((await s.ver("/factura/1/imprimir")).texto, /paypal\.me/);
+});
+
+// Every position the file declares must be where that piece starts, or some readers refuse to open it.
+const leerPdf = async (ruta, usuario = "ana") => {
+  const r = await worker.fetch(new Request(SITIO + ruta, { headers: { "oai-authenticated-user-id": usuario } }), s.env);
+  const texto = Buffer.from(await r.arrayBuffer()).toString("latin1");
+  if (r.status === 200) {
+    assert.ok(texto.startsWith("%PDF-1.4") && texto.endsWith("%%EOF\n"));
+    const indice = Number(/startxref\n(\d+)/.exec(texto)[1]);
+    assert.equal(texto.slice(indice, indice + 4), "xref");
+    [...texto.slice(indice).matchAll(/^(\d{10}) 00000 n/gm)].forEach(([, x], i) => assert.ok(texto.startsWith(`${i + 1} 0 obj`, Number(x)), `piece ${i + 1}`));
+  }
+  return { status: r.status, tipo: r.headers.get("content-type"), nombre: r.headers.get("content-disposition"), texto };
+};
+
+test("invoices and estimates download as a real PDF, in the customer's language and without needing to print", async () => {
+  await s.enviar("/marca/enlace", { enlace: "paypal.me/ana" });
+  const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0, 11, 8, 0, 20, 0, 40, 3, 1, 0x11, 0, 0xff, 0xd9]);
+  assert.equal((await subirLogo(JPEG, "logo.jpg", "image/jpeg")).destino, "/negocio?hecho=logo#marca");
+  await s.enviar("/estimados/nuevo", datos({ idioma: "en", cliente: "Peña (Norte) \\ Co. 📞", nota: "¿Dudas? “Llámeme”" }));
+  assert.equal((await leerPdf("/estimado/1/pdf")).status, 404);
+  await paso("aprobar");
+  const e = await leerPdf("/estimado/1/pdf");
+  assert.deepEqual([e.status, e.tipo, e.nombre], [200, "application/pdf", 'attachment; filename="Estimate-E-001.pdf"']);
+  for (const x of ["(Pe\xf1a \\(Norte\\) \\\\ Co.)", "(\xbfDudas? \x93Ll\xe1meme\x94)", "($1,550.00)", "(Deposit: $775.00)", "/URI(https://paypal.me/ana/775.00USD)", "/Width 40/Height 20", "(I accept this estimate)"]) assert.ok(e.texto.includes(x), x);
+  await paso("facturar", { aprobar: "1" });
+  assert.equal((await leerPdf("/factura/1/pdf")).nombre, 'attachment; filename="Invoice-F-001.pdf"');
+  await s.enviar("/negocio/guardar", NEGOCIO, { usuario: "beto" });
+  assert.equal((await leerPdf("/factura/1/pdf", "beto")).status, 404);
+  for (const ruta of ["/factura/1", "/factura/1/imprimir", "/estimado/1/imprimir"]) assert.match((await s.ver(ruta)).texto, /href="\/(factura|estimado)\/1\/pdf" download data-pdf>Descargar PDF</);
+});
+
+test("a long estimate continues on another page, and letters the file can't draw leave only the print button", async () => {
+  const muchas = Array.from({ length: 40 }, (_, i) => [`Trabajo ${i + 1} ${"muy largo ".repeat(14)}`, "1", "10"]);
+  await aprobado({ partidas: muchas, nota: "x".repeat(400) });
+  const { texto } = await leerPdf("/estimado/1/pdf");
+  assert.match(texto, /\/Count [3-9]\b/);
+  assert.ok(texto.includes("(Trabajo 40 "));
+  await aprobado({ cliente: "王小明" });
+  assert.equal((await leerPdf("/estimado/2/pdf")).status, 404);
+  const hoja = (await s.ver("/estimado/2/imprimir")).texto;
+  assert.doesNotMatch(hoja, /data-pdf/);
+  assert.match(hoja, /data-imprimir/);
 });
 
 test("only a real https link is saved, and PayPal is the only one that gets the amount", async () => {

@@ -19,8 +19,8 @@ import { preguntar } from "./nora.js";
 import { AREAS, mirarOficina } from "./oficina.js";
 import { paginaActualizar } from "./paginas/actualizar.js";
 import { paginaClave } from "./paginas/clave.js";
-import { detalleEstimado, estimadoImpreso, listaEstimados, sePuedeVer } from "./paginas/estimados.js";
-import { datosDe, detalle, formulario, impresa, lista } from "./paginas/facturas.js";
+import { detalleEstimado, hojaEstimado, listaEstimados, sePuedeVer } from "./paginas/estimados.js";
+import { datosDe, detalle, enPdf, formulario, hojaFactura, impresa, lista } from "./paginas/facturas.js";
 import { flujo } from "./paginas/flujo.js";
 import { h } from "./paginas/html.js";
 import { marco } from "./paginas/marco.js";
@@ -44,6 +44,11 @@ const LIMITES = { "/restaurar": MAX_COPIA, "/marca/logo": MAX_LOGO + 10_000 };
 
 const paginaHtml = (texto, status = 200) =>
   new Response(texto, { status, headers: { ...CABECERAS, "content-type": "text/html; charset=utf-8" } });
+const archivoPdf = (papel) => {
+  const datos = enPdf(papel);
+  if (!datos) throw new Aviso("no_encontrado", 404);
+  return new Response(datos, { headers: { ...CABECERAS, "content-type": "application/pdf", "content-disposition": `attachment; filename="${papel.hoja.titulo.replaceAll(" ", "-")}.pdf"` } });
+};
 const ir = (destino) => new Response(null, { status: 303, headers: { ...CABECERAS, location: destino } });
 const conAviso = (ruta, clave, valor) => {
   const [camino, ancla] = ruta.split("#");
@@ -170,7 +175,7 @@ async function ver(url, env, ownerId, negocio, idioma, tema, ctx) {
       headers: { ...CABECERAS, "content-type": "application/json", "content-disposition": `attachment; filename="oficina-de-finanzas-${hoy}.json"` },
     });
   }
-  const partes = /^\/(factura|estimado)\/(\d{1,9})(\/editar|\/imprimir)?$/.exec(ruta);
+  const partes = /^\/(factura|estimado)\/(\d{1,9})(\/editar|\/imprimir|\/pdf)?$/.exec(ruta);
   if (!partes) throw new Aviso("no_encontrado", 404);
   const [, tipo, numero, parte] = partes;
   if (tipo === "estimado") {
@@ -180,9 +185,10 @@ async function ver(url, env, ownerId, negocio, idioma, tema, ctx) {
       if (!SE_EDITA.persona.includes(e.estado)) throw new Aviso("estimado_cerrado", 409);
       return mostrar(formulario({ tipo, idioma, negocio, hoy, clientes: await listarClientes(db, ownerId), datos: datosDe(e), previo: { id: e.estimado_id, version: e.version } }));
     }
-    if (parte !== "/imprimir") return mostrar(detalleEstimado({ idioma, negocio, e }));
+    if (!parte) return mostrar(detalleEstimado({ idioma, negocio, e }));
     if (!sePuedeVer(e)) throw new Aviso("no_encontrado", 404);
-    return mostrar(estimadoImpreso({ negocio, logo: await leerLogo(db, ownerId), e, idioma }));
+    const papel = { idioma, negocio, logo: await leerLogo(db, ownerId), hoja: hojaEstimado(e) };
+    return parte === "/pdf" ? archivoPdf(papel) : mostrar(impresa(papel));
   }
   const f = await leerFactura(db, ownerId, Number(numero), hoy);
   const titulo = `${f.codigo} · ${f.cliente}`;
@@ -191,9 +197,10 @@ async function ver(url, env, ownerId, negocio, idioma, tema, ctx) {
     const cuerpo = formulario({ idioma, negocio, hoy, clientes: await listarClientes(db, ownerId), datos: datosDe(f), previo: { id: f.factura_id, version: f.version } });
     return paginaHtml(marco({ ...base, aqui: "facturas", titulo, cuerpo }));
   }
-  if (parte === "/imprimir") {
+  if (parte) {
     if (f.estado !== "aprobada") throw new Aviso("no_encontrado", 404);
-    return paginaHtml(marco({ ...base, aqui: "facturas", titulo, cuerpo: impresa({ negocio, logo: await leerLogo(db, ownerId), f, idioma }) }));
+    const papel = { idioma, negocio, logo: await leerLogo(db, ownerId), hoja: hojaFactura(f) };
+    return parte === "/pdf" ? archivoPdf(papel) : paginaHtml(marco({ ...base, aqui: "facturas", titulo, cuerpo: impresa(papel) }));
   }
   return paginaHtml(marco({ ...base, aqui: "facturas", titulo, cuerpo: detalle({ idioma, negocio, hoy, f, clave: crypto.randomUUID() }) }));
 }

@@ -2,7 +2,7 @@
 import { codigoDe } from "../datos/facturas.js";
 import { dinero } from "../dinero.js";
 import { TEXTOS, fecha, fechaCorta, mensajeEstimado } from "../textos.js";
-import { enviarDocumento, hoja, mitades, tabla } from "./facturas.js";
+import { enlacePdf, enviarDocumento, mitades, tabla } from "./facturas.js";
 import { forma, h } from "./html.js";
 import { rotulo } from "./oficina.js";
 
@@ -50,23 +50,22 @@ export function detalleEstimado({ idioma, negocio, e }) {
   const t = TEXTOS[idioma];
   const w = t.estimado;
   const vencido = e.situacion === "vencido";
-  const imprimir = `/estimado/${e.estimado_id}/imprimir`;
   const paso = (accion, texto, clase) => forma(`/estimado/${accion}`, { estimado: e.estimado_id, version: e.version }, h`<button${clase && h` class="${clase}"`}>${texto}</button>`);
   const proximo = siguiente(e, { t, negocio });
-  return h`<div class="cabeza banda"><div><p class="suave">${e.codigo} · ${w.situaciones[e.situacion]}</p><h1>${e.cliente}</h1><p class="${vencido ? "alerta" : "suave"}">${vencido ? w.vencio : w.hasta} ${fecha(e.vence, idioma)}</p></div>${sePuedeVer(e) && h`<a class="boton claro" href="${imprimir}">${t.imprimir}</a>`}</div>
+  return h`<div class="cabeza banda"><div><p class="suave">${e.codigo} · ${w.situaciones[e.situacion]}</p><h1>${e.cliente}</h1><p class="${vencido ? "alerta" : "suave"}">${vencido ? w.vencio : w.hasta} ${fecha(e.vence, idioma)}</p></div>${sePuedeVer(e) && h`<a class="boton claro" href="/estimado/${e.estimado_id}/imprimir">${t.imprimir}</a>`}</div>
 <div class="dos"><div><section>${tabla(e, idioma, t)}${e.nota && h`<p class="cita">${e.nota}</p>`}
 ${e.estado === "borrador" && h`<div class="pila" style="margin-top:1.5rem"><p class="suave">${w.aprobarNota}</p><div class="fila">${paso("aprobar", w.aprobar)}<a class="boton claro" href="/estimado/${e.estimado_id}/editar">${t.editar}</a>${paso("descartar", t.descartar, "texto")}</div></div>`}</section>
-${e.estado === "aprobado" && enviarDocumento({ d: e, titulo: w.enviar, texto: mensajeEstimado(e, negocio), asunto: `${TEXTOS[e.cliente_idioma].estimado.uno} ${e.codigo} · ${negocio.nombre}`, imprimir, t })}</div>
+${e.estado === "aprobado" && enviarDocumento({ d: e, titulo: w.enviar, texto: mensajeEstimado(e, negocio), asunto: `${TEXTOS[e.cliente_idioma].estimado.uno} ${e.codigo} · ${negocio.nombre}`, pdf: enlacePdf(negocio, hojaEstimado(e), t, "claro"), t })}</div>
 ${proximo && h`<div>${proximo}</div>`}</div>`;
 }
 
 // A draft has not been approved, so there is nothing to hand to the customer yet.
 export const sePuedeVer = (e) => ["aprobado", "aceptado", "facturado"].includes(e.estado);
 
-export function estimadoImpreso({ negocio, logo, e, idioma }) {
+export const hojaEstimado = (e) => {
   const { estimado: w } = TEXTOS[e.cliente_idioma];
-  return hoja({
-    idioma, negocio, logo, d: e, volver: `/estimado/${e.estimado_id}`, titulo: `${w.uno} ${e.codigo}`, vence: w.hasta, para: w.para,
-    pagar: e.estado === "facturado" ? 0 : e.deposito_centavos, pie: h`<p class="firma"><span>${w.firma}</span><span>${w.firmaFecha}</span></p>`,
-  });
-}
+  return {
+    d: e, ruta: `/estimado/${e.estimado_id}`, titulo: `${w.uno} ${e.codigo}`, vence: w.hasta, para: w.para,
+    pagar: e.estado === "facturado" ? 0 : e.deposito_centavos, firma: [w.firma, w.firmaFecha],
+  };
+};

@@ -47,7 +47,13 @@ document.querySelector("main").addEventListener("click", (evento) => {
 
 for (const boton of todos("[data-imprimir]")) {
   boton.hidden = false;
-  boton.addEventListener("click", () => print());
+  boton.addEventListener("click", () => {
+    // Some apps ignore the order to print and say nothing. Then the person gets the file instead.
+    let abrio = false;
+    addEventListener("beforeprint", () => (abrio = true), { once: true });
+    window.print?.();
+    setTimeout(() => abrio || document.querySelector("[data-pdf]")?.click(), 1000);
+  });
 }
 
 // Nora's questions, one at a time.
@@ -151,11 +157,14 @@ for (const campo of todos("[data-logo]")) {
       const escala = Math.min(1, ANCHO_LOGO / imagen.width, ALTO_LOGO / imagen.height);
       const lienzo = Object.assign(document.createElement("canvas"), { width: Math.max(1, Math.round(imagen.width * escala)), height: Math.max(1, Math.round(imagen.height * escala)) });
       const pincel = lienzo.getContext("2d");
+      // A white JPEG, so the logo also fits in the PDF file.
+      pincel.fillStyle = "#fff";
+      pincel.fillRect(0, 0, lienzo.width, lienzo.height);
       pincel.imageSmoothingQuality = "high";
       pincel.drawImage(imagen, 0, 0, lienzo.width, lienzo.height);
-      const hecho = await new Promise((listo) => lienzo.toBlob(listo, "image/png"));
+      const hecho = await new Promise((listo) => lienzo.toBlob(listo, "image/jpeg", 0.92));
       const caja = new DataTransfer();
-      caja.items.add(new File([hecho], "logo.png", { type: "image/png" }));
+      caja.items.add(new File([hecho], "logo.jpg", { type: "image/jpeg" }));
       campo.files = caja.files;
     } catch {
       // The site checks the original file and says what is wrong with it.
