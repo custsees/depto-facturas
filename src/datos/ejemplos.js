@@ -1,0 +1,84 @@
+// A fictional business, so the department never opens empty. Dates move with today's date.
+import { hoyEn, sumarDias } from "../dinero.js";
+import { Aviso } from "./comun.js";
+import { aprobarFactura, crearBorrador, leerFactura } from "./facturas.js";
+import { agregarCuenta } from "./flujo.js";
+import { leerNegocio } from "./negocio.js";
+import { registrarPago } from "./pagos.js";
+import { guardarRecordatorio } from "./recordatorios.js";
+import { recordatorio } from "../textos.js";
+
+// [customer, language, issued, due, lines, payments]. Days count from today.
+const FACTURAS = {
+  es: [
+    ["Panadería Ejemplo", "es", -45, -30, [["Letrero para la entrada", "1", "850"]], [[-28, "850", "Zelle"]]],
+    ["Taller Ficticio", "es", -32, -17, [["Limpieza profunda", "1", "600"], ["Materiales", "3", "60"]], [[-15, "300", "Efectivo"]]],
+    ["Sample Realty", "en", -20, -5, [["House preparation for sale", "1", "1250"]], []],
+    ["Jardines de Prueba", "es", -8, 7, [["Mantenimiento mensual", "1", "480"]], []],
+    ["Cafetería Inventada", "es", -4, 18, [["Instalación de estantes", "6.5", "80"], ["Madera y herrajes", "1", "210"]], [[-4, "200", "Zelle"]]],
+  ],
+  en: [
+    ["Panadería Ejemplo", "es", -45, -30, [["Front entrance sign", "1", "850"]], [[-28, "850", "Zelle"]]],
+    ["Taller Ficticio", "es", -32, -17, [["Deep cleaning", "1", "600"], ["Materials", "3", "60"]], [[-15, "300", "Cash"]]],
+    ["Sample Realty", "en", -20, -5, [["House preparation for sale", "1", "1250"]], []],
+    ["Jardines de Prueba", "es", -8, 7, [["Monthly maintenance", "1", "480"]], []],
+    ["Cafetería Inventada", "es", -4, 18, [["Shelf installation", "6.5", "80"], ["Wood and hardware", "1", "210"]], [[-4, "200", "Zelle"]]],
+  ],
+};
+const TEXTOS = {
+  es: { negocio: "Servicios Ejemplo", formas: "Zelle, efectivo o cheque", borrador: ["Pintura de recepción", "1", "740"], cuentas: ["Renta del local", "Seguro del vehículo", "Ayudante"] },
+  en: { negocio: "Example Services", formas: "Zelle, cash or check", borrador: ["Reception area painting", "1", "740"], cuentas: ["Shop rent", "Vehicle insurance", "Helper"] },
+};
+
+export async function cargarEjemplos(db, ownerId, { idioma, zona }) {
+  const lengua = idioma === "en" ? "en" : "es";
+  const t = TEXTOS[lengua];
+  const ahora = new Date();
+  // Creating the profile also works as a lock: a second click finds it there and stops.
+  const { meta } = await db
+    .prepare(
+      `INSERT OR IGNORE INTO negocio (owner_id, nombre, idioma, zona, dias_pago, formas_pago, saldo_centavos, saldo_fecha, saldo_en, permiso, es_ejemplo)
+       VALUES (?, ?, ?, ?, 15, ?, 90000, ?, ?, 'lectura', 1)`,
+    )
+    .bind(ownerId, t.negocio, lengua, zona, t.formas, hoyEn(zona, ahora), ahora.toISOString())
+    .run();
+  if (meta.changes === 0) throw new Aviso("ejemplos_ya", 409);
+  const negocio = await leerNegocio(db, ownerId);
+  const hoy = hoyEn(zona, ahora);
+  const datos = (cliente, idiomaCliente, emision, vence, partidas) => ({
+    cliente, idioma: idiomaCliente, emision: sumarDias(hoy, emision), vence: sumarDias(hoy, vence), impuesto: "0",
+    partidas: partidas.map(([descripcion, cantidad, precio]) => ({ descripcion, cantidad, precio })),
+  });
+  const ids = [];
+  for (const [cliente, idiomaCliente, emision, vence, partidas, pagos] of FACTURAS[lengua]) {
+    const id = await crearBorrador(db, ownerId, datos(cliente, idiomaCliente, emision, vence, partidas), "persona", { ejemplo: 1 });
+    await aprobarFactura(db, ownerId, id, 1);
+    for (const [dia, importe, metodo] of pagos) await registrarPago(db, ownerId, id, { fecha: sumarDias(hoy, dia), importe, metodo }, hoy, null);
+    ids.push(id);
+  }
+  await crearBorrador(db, ownerId, datos("Consultorio de Muestra", "es", 0, 15, [t.borrador]), "persona", { ejemplo: 1 });
+  const pendiente = await leerFactura(db, ownerId, ids[1], hoy);
+  await guardarRecordatorio(db, ownerId, ids[1], recordatorio(pendiente, negocio, hoy), "persona");
+  const cuentas = [[9, "1100", "mes"], [14, "185", "mes"], [3, "320", "semana"]];
+  for (const [i, [dia, importe, repite]] of cuentas.entries()) {
+    await agregarCuenta(db, ownerId, { nombre: t.cuentas[i], importe, vence: sumarDias(hoy, dia), repite }, { ejemplo: 1 });
+  }
+}
+
+// Removes every fictional record and nothing else.
+export async function quitarEjemplos(db, ownerId) {
+  const deFactura = (tabla) =>
+    db
+      .prepare(`DELETE FROM ${tabla} WHERE owner_id = ?1 AND factura_id IN (SELECT factura_id FROM facturas WHERE owner_id = ?1 AND es_ejemplo = 1)`)
+      .bind(ownerId);
+  const directo = (tabla) => db.prepare(`DELETE FROM ${tabla} WHERE owner_id = ? AND es_ejemplo = 1`).bind(ownerId);
+  await db.batch([
+    deFactura("recordatorios"),
+    deFactura("pagos"),
+    deFactura("partidas"),
+    db
+      .prepare("DELETE FROM cuentas_pagadas WHERE owner_id = ?1 AND cuenta_id IN (SELECT cuenta_id FROM cuentas WHERE owner_id = ?1 AND es_ejemplo = 1)")
+      .bind(ownerId),
+    ...["actividad", "facturas", "clientes", "cuentas", "negocio"].map(directo),
+  ]);
+}

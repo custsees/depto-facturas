@@ -1,0 +1,72 @@
+// A full copy of one owner's records, and the way back into an empty department.
+import { calcular } from "../dinero.js";
+import { Aviso } from "./comun.js";
+
+const FORMATO = "depto-facturas";
+const COLUMNAS = {
+  negocio: ["nombre", "idioma", "zona", "dias_pago", "formas_pago", "impuesto_pb", "primer_numero", "saldo_centavos", "saldo_fecha", "saldo_en", "permiso", "es_ejemplo"],
+  clientes: ["cliente_id", "clave", "nombre", "idioma", "telefono", "correo", "es_ejemplo"],
+  facturas: ["factura_id", "numero", "cliente_id", "emision", "vence", "impuesto_pb", "subtotal_centavos", "impuesto_centavos", "total_centavos", "nota", "estado", "version", "creado_por", "creado", "clave", "es_ejemplo"],
+  partidas: ["factura_id", "linea", "descripcion", "cantidad_centesimas", "precio_centavos", "importe_centavos"],
+  pagos: ["pago_id", "factura_id", "fecha", "importe_centavos", "metodo", "estado", "creado_por", "creado", "clave"],
+  recordatorios: ["recordatorio_id", "factura_id", "texto", "estado", "version", "creado_por", "creado"],
+  cuentas: ["cuenta_id", "nombre", "vence", "dia", "importe_centavos", "repite", "estado", "clave", "es_ejemplo"],
+  cuentas_pagadas: ["cuenta_id", "vence", "fecha", "importe_centavos", "creado"],
+  actividad: ["actividad_id", "cuando", "quien", "accion", "factura_id", "antes", "despues", "es_ejemplo"],
+};
+const TABLAS = Object.keys(COLUMNAS);
+export const MAX_COPIA = 20_000_000;
+
+export async function exportar(db, ownerId) {
+  const resultados = await db.batch(
+    TABLAS.map((tabla) => db.prepare(`SELECT ${COLUMNAS[tabla].join(", ")} FROM ${tabla} WHERE owner_id = ?`).bind(ownerId)),
+  );
+  const tablas = Object.fromEntries(TABLAS.map((tabla, i) => [tabla, resultados[i].results]));
+  return { formato: FORMATO, version: 1, creado: new Date().toISOString(), tablas };
+}
+
+function revisar(copia) {
+  const malo = () => new Aviso("copia_invalida");
+  if (copia?.formato !== FORMATO || copia.version !== 1 || typeof copia.tablas !== "object" || !copia.tablas) throw malo();
+  for (const tabla of TABLAS) {
+    const filas = copia.tablas[tabla];
+    if (!Array.isArray(filas)) throw malo();
+    for (const fila of filas) {
+      if (!fila || COLUMNAS[tabla].some((c) => !["string", "number"].includes(typeof fila[c]) && fila[c] !== null)) throw malo();
+      for (const [c, valor] of Object.entries(fila)) if (/_centavos$|_id$/.test(c) && valor !== null && !Number.isInteger(valor)) throw malo();
+    }
+  }
+  const { negocio, facturas, partidas, pagos } = copia.tablas;
+  if (negocio.length !== 1) throw malo();
+  // The file could have been edited by hand, so the totals must still add up.
+  for (const f of facturas) {
+    const lineas = partidas.filter((p) => p.factura_id === f.factura_id).map((p) => ({ cantidad: p.cantidad_centesimas, precio: p.precio_centavos }));
+    const pagado = pagos.filter((p) => p.factura_id === f.factura_id && p.estado === "confirmado").reduce((s, p) => s + p.importe_centavos, 0);
+    if (calcular(lineas, f.impuesto_pb).total !== f.total_centavos || pagado > f.total_centavos) throw malo();
+  }
+}
+
+export async function restaurar(db, ownerId, texto) {
+  let copia;
+  try {
+    copia = JSON.parse(texto);
+  } catch {
+    throw new Aviso("copia_invalida");
+  }
+  revisar(copia);
+  if (await db.prepare("SELECT 1 FROM negocio WHERE owner_id = ?").bind(ownerId).first()) throw new Aviso("copia_no_vacio", 409);
+  const consultas = [];
+  for (const tabla of TABLAS) {
+    const columnas = COLUMNAS[tabla];
+    const insertar = `INSERT INTO ${tabla} (owner_id, ${columnas.join(", ")}) SELECT ?, ${columnas.map((c) => `j.value ->> '$.${c}'`).join(", ")} FROM json_each(?) j`;
+    for (let i = 0; i < copia.tablas[tabla].length; i += 500) {
+      consultas.push(db.prepare(insertar).bind(ownerId, JSON.stringify(copia.tablas[tabla].slice(i, i + 500))));
+    }
+  }
+  try {
+    await db.batch(consultas);
+  } catch (error) {
+    if (/constraint/i.test(String(error?.message))) throw new Aviso("copia_invalida");
+    throw error;
+  }
+}

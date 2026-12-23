@@ -1,0 +1,13 @@
+{
+  "name": "depto-facturas",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Invoices and payments department for ChatGPT Sites, in Spanish and English.",
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=22.13.0" },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/*.test.mjs"
+  }
+}
