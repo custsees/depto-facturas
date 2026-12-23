@@ -1,5 +1,35 @@
 [
   {
+    "version": "0.6.0",
+    "fecha": "2026-12-23",
+    "tipo": "novedad",
+    "datos": "igual",
+    "es": {
+      "titulo": "Quién hizo qué, con una gráfica de cada agente",
+      "cambios": [
+        "Una página nueva muestra el trabajo de cada agente, día por día.",
+        "Puedes ver 7 o 30 días, y comparar a tu equipo de un vistazo.",
+        "Debajo, todo se lee en frases claras: quién lo hizo, qué fue y a qué hora.",
+        "Toca un nombre para ver solo lo suyo, o Tú para ver lo que decidiste.",
+        "La encuentras en Tareas, y también desde tu oficina."
+      ],
+      "antes": "Una lista larga al final de Mi negocio.",
+      "despues": "Una gráfica para cada agente, y frases claras."
+    },
+    "en": {
+      "titulo": "Who did what, with a chart for each agent",
+      "cambios": [
+        "A new page shows each agent's work, day by day.",
+        "You can see 7 or 30 days, and compare your team at a glance.",
+        "Below, everything reads in clear sentences: who did it, what it was and at what time.",
+        "Tap a name to see only their work, or You to see what you decided.",
+        "You'll find it under Tasks, and from your office too."
+      ],
+      "antes": "A long list at the end of My business.",
+      "despues": "A chart for each agent, and clear sentences."
+    }
+  },
+  {
     "version": "0.5.0",
     "fecha": "2026-12-23",
     "tipo": "novedad",

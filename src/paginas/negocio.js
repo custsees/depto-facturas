@@ -1,12 +1,8 @@
-import { codigoDe } from "../datos/facturas.js";
 import { PERMISOS, ZONAS } from "../datos/negocio.js";
-import { dinero } from "../dinero.js";
-import { areaDeActo } from "../oficina.js";
 import { TEXTOS } from "../textos.js";
 import { VERSION } from "../version.js";
 import { resumenClave } from "./clave.js";
 import { forma, h, oculto } from "./html.js";
-import { dibujo } from "./oficina.js";
 
 const RECOMENDADO = {
   es: { nombre: "Mi negocio", zona: "America/Chicago", dias_pago: "15", formas_pago: "Zelle, efectivo o cheque", impuesto: "0", primer_numero: "1", saldo: "0", permiso: "lectura" },
@@ -43,22 +39,7 @@ ${!negocio && h`<section class="corta pila">${forma("/ejemplos", { idioma }, h`<
 const restaurar = (t) =>
   h`<form method="post" action="/restaurar" enctype="multipart/form-data" class="pila"><p class="suave">${t.restaurarTexto}</p><label>${t.archivo}<input type="file" name="archivo" accept="application/json,.json" required></label><button class="claro">${t.restaurar}</button></form>`;
 
-const esMonto = /^\d+$/;
-const detalle = (texto, idioma) =>
-  texto
-    .split(" · ")
-    .map((parte) => (esMonto.test(parte) ? dinero(Number(parte), idioma) : parte))
-    .join(" · ");
-
-function acto(a, idioma, zona, t) {
-  const cuando = new Intl.DateTimeFormat(idioma === "en" ? "en-US" : "es-US", { dateStyle: "medium", timeStyle: "short", timeZone: zona }).format(new Date(a.cuando));
-  const codigo = a.factura_id ? codigoDe(a) : "";
-  // Status words are internal; the sentence already says what happened.
-  const [antes, despues] = [a.antes, a.despues].map((v) => (/\d/.test(v) ? detalle(v, idioma) : ""));
-  return h`<li class="acto de-${areaDeActo(a.accion)}"><span class="icono">${dibujo(areaDeActo(a.accion))}</span><div><p>${t.actos[a.accion] ?? a.accion}${codigo && h` · <a href="/factura/${a.factura_id}">${codigo}</a>`}</p><p class="suave">${t.por[a.quien]} · ${cuando}${(antes || despues) && ` · ${[antes, despues].filter(Boolean).join(" → ")}`}</p></div></li>`;
-}
-
-export function miNegocio({ idioma, negocio, actividad, clave, datos }) {
+export function miNegocio({ idioma, negocio, clave, datos }) {
   const t = TEXTOS[idioma];
   const valores = datos ?? { ...negocio, impuesto: String(negocio.impuesto_pb / 100) };
   const ids = ["nombre", "zona", "dias_pago", "formas_pago", "impuesto", "primer_numero", "permiso"];
@@ -69,5 +50,5 @@ ${negocio.es_ejemplo ? h`<p>${t.ejemploAviso}</p><div class="fila"><a class="bot
 <section class="pila"><h2>${t.copia}</h2><p class="suave">${t.copiaTexto}</p><a class="boton claro" href="/copia" download>${t.descargar}</a></section>
 <section class="pila"><h2>${t.version.seccion}</h2><p class="suave">${t.version.tienes(VERSION)}</p><a class="boton claro" href="/actualizar">${t.version.ver}</a></section>
 <section class="pila"><h2>${t.noPoner}</h2><p class="suave">${t.noPonerTexto}</p></section>
-<section><h2>${t.actividad}</h2>${actividad.length ? h`<ul class="lista">${actividad.slice(0, 15).map((a) => acto(a, idioma, negocio.zona, t))}</ul>` : h`<p class="suave">${t.actividadVacia}</p>`}</section></div></div>`;
+<section class="pila"><h2>${t.trabajo.titulo}</h2><p class="suave">${t.trabajo.corto}</p><a class="boton claro" href="/trabajo">${t.trabajo.ver}</a></section></div></div>`;
 }

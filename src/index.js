@@ -1,6 +1,6 @@
 import { claveDe, estadoDeClave } from "./clave.js";
 import { buscarActualizacion, decidirActualizacion, leerActualizacion, leerFoto } from "./datos/actualizaciones.js";
-import { Aviso, leerActividad } from "./datos/comun.js";
+import { Aviso } from "./datos/comun.js";
 import { MAX_COPIA, exportar, restaurar } from "./datos/copia.js";
 import { cargarEjemplos, quitarEjemplos } from "./datos/ejemplos.js";
 import { anularFactura, aprobarFactura, crearBorrador, descartarFactura, editarBorrador, leerFactura, listarClientes, listarFacturas } from "./datos/facturas.js";
@@ -10,6 +10,7 @@ import { confirmarPago, quitarPago, registrarPago } from "./datos/pagos.js";
 import { guardarDireccion, guardarTema, leerPreferencias } from "./datos/preferencias.js";
 import { aprobarRecordatorio, guardarRecordatorio, marcarEnviado, rechazarRecordatorio } from "./datos/recordatorios.js";
 import { leerTarea, leerTareas, quitarTarea, ultimaDeOpenAI } from "./datos/tareas.js";
+import { EQUIPO, PERIODOS, leerTrabajo } from "./datos/trabajo.js";
 import { esZona, hoyEn } from "./dinero.js";
 import { responderMcp } from "./mcp.js";
 import { preguntar } from "./nora.js";
@@ -22,6 +23,7 @@ import { h } from "./paginas/html.js";
 import { marco } from "./paginas/marco.js";
 import { bienvenida, miNegocio } from "./paginas/negocio.js";
 import { oficina, paginaTareas } from "./paginas/oficina.js";
+import { paginaTrabajo } from "./paginas/trabajo.js";
 import { personalizarTextos } from "./personalizar.js";
 import { AVISOS, TEXTOS, recordatorio } from "./textos.js";
 
@@ -115,6 +117,12 @@ async function ver(url, env, ownerId, negocio, idioma, tema, ctx) {
     const cuerpo = paginaTareas({ idioma, tareas: explicadas(await leerTareas(db, ownerId), negocio) });
     return paginaHtml(marco({ ...base, aqui: "tareas", titulo: t.tareas, cuerpo }));
   }
+  if (ruta === "/trabajo") {
+    const [dias, quien] = [Number(url.searchParams.get("dias")), url.searchParams.get("quien")];
+    const trabajo = await leerTrabajo(db, ownerId, { zona: negocio.zona, dias: PERIODOS.includes(dias) ? dias : PERIODOS[0] });
+    const cuerpo = paginaTrabajo({ idioma, negocio, trabajo, quien: ["persona", ...EQUIPO].includes(quien) ? quien : "" });
+    return paginaHtml(marco({ ...base, aqui: "tareas", titulo: t.trabajo.titulo, cuerpo }));
+  }
   if (ruta === "/facturas") {
     const cuerpo = lista({ idioma, facturas: await listarFacturas(db, ownerId, hoy), ver: url.searchParams.get("ver"), para: url.searchParams.get("para") });
     return paginaHtml(marco({ ...base, aqui: "facturas", titulo: t.facturas, cuerpo }));
@@ -129,7 +137,7 @@ async function ver(url, env, ownerId, negocio, idioma, tema, ctx) {
     return paginaHtml(marco({ ...base, aqui: "flujo", titulo: t.flujo, cuerpo: flujo({ idioma, negocio, p, cuentas, hoy, clave: crypto.randomUUID() }) }));
   }
   if (ruta === "/negocio") {
-    const cuerpo = miNegocio({ idioma, negocio, actividad: await leerActividad(db, ownerId), clave: await estadoDeClave(env, db, ownerId) });
+    const cuerpo = miNegocio({ idioma, negocio, clave: await estadoDeClave(env, db, ownerId) });
     return paginaHtml(marco({ ...base, aqui: "negocio", titulo: t.miNegocio, cuerpo }));
   }
   if (ruta === "/clave") {
@@ -307,7 +315,7 @@ async function explicar(error, { url, d, env, db, ownerId, negocio, idioma, tema
     if (d && ruta === "/negocio/guardar") {
       const datos = Object.fromEntries([...d.entries()].map(([n, v]) => [n, String(v)]));
       const propio = negocio && !negocio.es_ejemplo;
-      return mostrar(propio ? miNegocio({ idioma, negocio, actividad: await leerActividad(db, ownerId), clave: await estadoDeClave(env, db, ownerId), datos }) : bienvenida({ idioma, negocio, datos }));
+      return mostrar(propio ? miNegocio({ idioma, negocio, clave: await estadoDeClave(env, db, ownerId), datos }) : bienvenida({ idioma, negocio, datos }));
     }
   } catch (otro) {
     console.error("Error al explicar", otro?.message);

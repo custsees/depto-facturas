@@ -30,6 +30,8 @@ One page shows a 3D finance office with five areas around Nora, who coordinates 
 
 On the page, the site's server calls OpenAI's [Responses API](https://developers.openai.com/api/docs/guides/migrate-to-responses) with `store: false`. The question, recent answers and the records it needs go to OpenAI. The key never reaches the browser. The site stops at 60 of these questions a day. Set a hard spending limit at OpenAI too. The page `/clave` guides the owner through creating the key, saving it and publishing again, and tests it with a real question. Without a key, free questions wait under **Tareas** until ChatGPT answers them.
 
+The page `/trabajo` ("Quién hizo qué") shows each agent's work by day, from the activity record and the answered questions. What someone only asks in a ChatGPT chat is not recorded, so it doesn't appear there.
+
 ## What the team can do
 
 | Level the person chooses | Reads | Saves drafts | Proposes payments |

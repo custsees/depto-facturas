@@ -6,7 +6,7 @@ import { agregarCuenta } from "./flujo.js";
 import { leerNegocio } from "./negocio.js";
 import { registrarPago } from "./pagos.js";
 import { guardarRecordatorio } from "./recordatorios.js";
-import { recordatorio } from "../textos.js";
+import { TEXTOS as PALABRAS, recordatorio } from "../textos.js";
 
 // [customer, language, issued, due, lines, payments]. Days count from today.
 const FACTURAS = {
@@ -29,6 +29,36 @@ const TEXTOS = {
   es: { negocio: "Servicios Ejemplo", formas: "Zelle, efectivo o cheque", borrador: ["Pintura de recepción", "1", "740"], cuentas: ["Renta del local", "Seguro del vehículo", "Ayudante"] },
   en: { negocio: "Example Services", formas: "Zelle, cash or check", borrador: ["Reception area painting", "1", "740"], cuentas: ["Shop rent", "Vehicle insurance", "Helper"] },
 };
+
+// Questions already answered, so each agent's chart has something to show: [days ago, question, desk].
+const PREGUNTAS = [
+  [6, "quien_debe", "cobros"], [6, "alcanza", "flujo"], [5, "por_pagar", "cuentas"], [5, "hoy", "nora"], [4, "quien_debe", "cobros"], [4, "entro", "pagos"],
+  [4, "mes", "facturas"], [3, "mas_bajo", "flujo"], [3, "alcanza", "flujo"], [2, "borradores", "facturas"], [2, "quien_debe", "cobros"], [2, "hoy", "nora"],
+  [1, "por_pagar", "cuentas"], [1, "entro", "pagos"], [1, "alcanza", "flujo"],
+];
+
+// The record says each example happened on its own date, not all in the minute they were loaded.
+async function repartirEnDias(db, ownerId, hoy, lengua) {
+  const { rapidas, trabajo } = PALABRAS[lengua];
+  const filas = PREGUNTAS.map(([dias, cual, area]) => ({ area, texto: rapidas[cual].pide, cuando: `${sumarDias(hoy, -dias)}T16:00:00.000Z` }));
+  await db.batch([
+    db
+      .prepare(
+        `UPDATE actividad SET cuando = CASE accion
+           WHEN 'pago_registrado' THEN (SELECT MAX(fecha) FROM pagos p WHERE p.owner_id = ?1 AND p.factura_id = actividad.factura_id) || 'T18:00:00.000Z'
+           ELSE (SELECT emision FROM facturas f WHERE f.owner_id = ?1 AND f.factura_id = actividad.factura_id) || 'T16:00:00.000Z' END
+         WHERE owner_id = ?1 AND es_ejemplo = 1 AND quien = 'persona' AND accion IN ('factura_creada', 'factura_aprobada', 'pago_registrado')`,
+      )
+      .bind(ownerId),
+    db
+      .prepare(
+        `INSERT INTO tareas (owner_id, tarea_id, area, texto, estado, via, respuesta, creado, terminado, es_ejemplo)
+         SELECT ?1, (SELECT COALESCE(MAX(tarea_id), 0) FROM tareas WHERE owner_id = ?1) + key + 1, value ->> 'area', value ->> 'texto', 'lista', 'sitio', ?2,
+           value ->> 'cuando', value ->> 'cuando', 1 FROM json_each(?3)`,
+      )
+      .bind(ownerId, trabajo.ejemplo, JSON.stringify(filas)),
+  ]);
+}
 
 export async function cargarEjemplos(db, ownerId, { idioma, zona }) {
   const lengua = idioma === "en" ? "en" : "es";
@@ -63,6 +93,7 @@ export async function cargarEjemplos(db, ownerId, { idioma, zona }) {
   for (const [i, [dia, importe, repite]] of cuentas.entries()) {
     await agregarCuenta(db, ownerId, { nombre: t.cuentas[i], importe, vence: sumarDias(hoy, dia), repite }, { ejemplo: 1 });
   }
+  await repartirEnDias(db, ownerId, hoy, lengua);
 }
 
 // Removes every fictional record and nothing else.

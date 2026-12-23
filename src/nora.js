@@ -41,7 +41,7 @@ async function rapida(cual, db, ownerId, negocio) {
       const { results } = await db.prepare("SELECT factura_id FROM recordatorios WHERE owner_id = ? AND estado IN ('pendiente', 'aprobado')").bind(ownerId).all();
       const yaTienen = new Set(results.map((r) => r.factura_id));
       const faltan = vencidas.filter((f) => !yaTienen.has(f.factura_id));
-      for (const f of faltan) await guardarRecordatorio(db, ownerId, f.factura_id, recordatorio(await leerFactura(db, ownerId, f.factura_id, hoy), negocio, hoy), "persona");
+      for (const f of faltan) await guardarRecordatorio(db, ownerId, f.factura_id, recordatorio(await leerFactura(db, ownerId, f.factura_id, hoy), negocio, hoy), "asistente");
       return { respuesta: t.dice(faltan, vencidas.length), guardados: faltan.map((f) => ({ que: "guardar_recordatorio", factura_id: f.factura_id })) };
     }
     case "quien_debe":

@@ -6,6 +6,7 @@ import { coloresPropios } from "../personalizar.js";
 import { TEXTOS, fechaCorta, haceCuanto } from "../textos.js";
 import { avisoVersion } from "./actualizar.js";
 import { forma, h, oculto } from "./html.js";
+import { pestanas } from "./trabajo.js";
 
 const DIBUJOS = {
   facturas: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6",
@@ -13,6 +14,7 @@ const DIBUJOS = {
   pagos: "M3 7h18v10H3zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M6 10v4M18 10v4",
   cuentas: "M5 5h14v15H5zM5 10h14M9 3v4M15 3v4M9 15l2 2 4-4",
   flujo: "M4 20V4M4 20h16M7 15l4-5 3 3 5-7",
+  persona: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 20c1-4 4-5 8-5s7 1 8 5",
   nora: "M12 3v3M6 6h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2M9 11v2M15 11v2",
 };
 export const dibujo = (area) =>
@@ -63,14 +65,14 @@ function panelArea({ area, datos, estado, ultimo }, { idioma, t, pendientes, rut
   return h`<a class="volver" href="/" data-suave>← ${t.cerrarArea}${pendientes.length > 0 && ` (${t.paraTi(pendientes.length)})`}</a>
 <div class="ficha-area de-${area}"><div class="renglon"><h2>${dibujo(area)}${a.nombre}</h2><span class="estado ${estado}">${t.estados[estado]}</span></div><p><strong>${a.quien}.</strong> ${a.hace}</p>
 <dl class="datos">${datos.map(([nombre, valor]) => h`<div><dt>${nombre}</dt><dd class="num">${valor}</dd></div>`)}</dl></div>
-${ultimo && h`<p class="suave chica">${hizo(ultimo, idioma, t)}</p>`}<div class="pila-botones">${t.accionesArea[area].map(([texto, href], i) => h`<a class="boton${i > 0 && " claro"}" href="${href}">${texto}</a>`)}</div>
+<p class="suave chica">${ultimo && `${hizo(ultimo, idioma, t)}. `}<a href="/trabajo?quien=${area}">${t.trabajo.verDe(a.quien)}</a></p><div class="pila-botones">${t.accionesArea[area].map(([texto, href], i) => h`<a class="boton${i > 0 && " claro"}" href="${href}">${texto}</a>`)}</div>
 <h3>${t.preguntaRapida}</h3><div class="fichas">${Object.keys(RAPIDAS).filter((r) => RAPIDAS[r] === area).map((r) => pregunta(r, t, { area, ruta }))}</div>
 ${suyas.length > 0 && h`<h3>${t.decision}</h3><ul class="tarjetas">${suyas.map((d) => decision(d, idioma, ruta))}</ul>`}`;
 }
 
 // Who does what, in the color of each area: its status in words and the last thing it did.
 const equipo = (areas, idioma, t) =>
-  h`<section class="equipo"><h2>${t.equipo}</h2><ul>${areas.map((x) => h`<li class="de-${x.area}"><a href="/?area=${x.area}" data-suave><span class="icono">${dibujo(x.area)}</span><span><strong>${t.areas[x.area].quien}</strong> <span class="suave">${t.areas[x.area].nombre}</span><span class="hizo">${x.ultimo ? hizo(x.ultimo, idioma, t) : t.areas[x.area].hace}</span></span><span class="estado ${x.estado}">${t.estados[x.estado]}</span></a></li>`)}</ul></section>`;
+  h`<section class="equipo"><h2>${t.equipo}</h2><ul>${areas.map((x) => h`<li class="de-${x.area}"><a href="/?area=${x.area}" data-suave><span class="icono">${dibujo(x.area)}</span><span><strong>${t.areas[x.area].quien}</strong> <span class="suave">${t.areas[x.area].nombre}</span><span class="hizo">${x.ultimo ? hizo(x.ultimo, idioma, t) : t.areas[x.area].hace}</span></span><span class="estado ${x.estado}">${t.estados[x.estado]}</span></a></li>`)}</ul><p class="ver-trabajo"><a href="/trabajo">${t.trabajo.ver}</a></p></section>`;
 
 const dia = (ronda, t) =>
   h`<section class="dia de-nora"><h2>${dibujo("nora")}${t.dia.titulo}</h2>${ronda.length ? h`<ul>${ronda.map((x) => h`<li class="de-${x.area}"><a href="/?area=${x.area}" data-suave><span class="icono">${dibujo(x.area)}</span><span>${x.texto}</span></a></li>`)}</ul>` : h`<p>${t.dia.nada}</p>`}</section>`;
@@ -101,5 +103,6 @@ ${!conversacion.length && !area && h`<div class="fichas">${EN_INICIO.map((r) => 
 export function paginaTareas({ idioma, tareas }) {
   const t = TEXTOS[idioma];
   return h`<div class="cabeza banda"><div><h1>${t.tareas}</h1><p class="suave">${t.tareasTexto}</p></div><a class="boton" href="/">${t.irOficina}</a></div>
+${pestanas("/tareas", t)}
 ${tareas.length ? h`<ul class="todas">${tareas.map((x) => h`${tarea(x, idioma, { ruta: "/tareas" })}${x.estado !== "trabajando" && h`<li class="quitar">${forma("/tarea/quitar", { tarea: x.tarea_id }, h`<button class="texto">${t.quitarTarea}</button>`)}</li>`}`)}</ul>` : h`<p class="suave" style="margin-top:2rem">${t.sinTareas}</p>`}`;
 }
