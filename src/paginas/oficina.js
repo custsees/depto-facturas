@@ -45,9 +45,9 @@ export function tarea(x, idioma, { ruta }) {
   const enlaces = x.guardados.map((g) => h`<a class="boton claro" href="/factura/${g.factura_id}${g.que === "guardar_recordatorio" ? "#recordatorio" : ""}">${t.guardo[g.que] ?? t.ver}: ${t.ver.toLowerCase()}</a>`);
   const repetir = (texto, campos = {}) => forma("/tarea/repetir", { tarea: x.tarea_id, ruta, ...campos }, h`<button>${texto}</button>`);
   return h`<li class="tarea"><p class="pide">${x.texto}</p><div class="dice de-${x.area}">
-${x.estado === "espera" && h`<p>${t.enEspera}</p><p class="frase"><code>${t.fraseChat}</code><button class="claro" type="button" data-copiar="${t.fraseChat}" data-listo="${t.copiado}">${t.copiar}</button></p><p><a href="/negocio#equipo">${t.conectar}</a></p>`}
+${x.estado === "espera" && h`<p>${t.enEspera}</p><p class="frase"><code>${t.fraseChat}</code><button class="claro" type="button" data-copiar="${t.fraseChat}" data-listo="${t.copiado}">${t.copiar}</button></p><p><a href="/clave">${t.conectar}</a></p>`}
 ${x.estado === "trabajando" && h`<p class="puntos">${t.trabajando}</p>`}
-${x.estado === "fallo" && h`<p class="alerta">${x.aviso}</p><div class="fila">${repetir(t.otraVez)}</div>`}
+${x.estado === "fallo" && h`<p class="alerta">${x.aviso}</p><div class="fila">${repetir(t.otraVez)}${["ia_clave", "ia_saldo", "ia_modelo"].includes(x.problema) && h`<a class="boton claro" href="/clave">${t.clave.ver}</a>`}</div>`}
 ${x.estado === "lista" && h`<p class="respuesta">${x.respuesta}</p>${enlaces.length > 0 && h`<div class="fila">${enlaces.slice(0, 4)}</div>`}${x.falta_permiso && h`<div class="fila">${repetir(t.permitir(t.permisos[x.falta_permiso][0]), { permitir: x.falta_permiso })}</div>`}`}
 <p class="suave chica"><span class="sello">${dibujo(x.area)}${t.areas[x.area]?.quien ?? "Nora"}</span> ${x.estado === "lista" ? t.vias[x.via] : t.estadosTarea[x.estado]}</p></div></li>`;
 }

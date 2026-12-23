@@ -28,7 +28,7 @@ One page shows a 3D finance office with five areas around Nora, who coordinates 
 | Free questions and tasks, on the page | The owner's OpenAI key, saved as the secret `OPENAI_API_KEY` | Billed by OpenAI by use |
 | Questions and tasks from any ChatGPT chat | The site's plugin, installed in ChatGPT | Included in the plan |
 
-On the page, the site's server calls OpenAI's [Responses API](https://developers.openai.com/api/docs/guides/migrate-to-responses) with `store: false`. The question, recent answers and the records it needs go to OpenAI. The key never reaches the browser. The site stops at 60 of these questions a day. Set a hard spending limit at OpenAI too. Without a key, free questions wait under **Tareas** until ChatGPT answers them.
+On the page, the site's server calls OpenAI's [Responses API](https://developers.openai.com/api/docs/guides/migrate-to-responses) with `store: false`. The question, recent answers and the records it needs go to OpenAI. The key never reaches the browser. The site stops at 60 of these questions a day. Set a hard spending limit at OpenAI too. The page `/clave` guides the owner through creating the key, saving it and publishing again, and tests it with a real question. Without a key, free questions wait under **Tareas** until ChatGPT answers them.
 
 ## What the team can do
 
@@ -77,6 +77,7 @@ It needs Node.js 22.13 or newer and has no packages to install.
 | `src/paginas/` | The pages |
 | `src/textos.js` | Every text, in both languages |
 | `src/herramientas.js` | What the assistants can do, and their limits |
+| `src/clave.js` | Whether the site sees the owner's key, and whether it works |
 | `src/nora.js` | Answers questions and tasks: one-tap, or with OpenAI |
 | `src/mcp.js` | The same tools, for ChatGPT |
 | `src/tarjeta.js` | The card a chat shows with what a version brings |

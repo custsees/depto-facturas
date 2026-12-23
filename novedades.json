@@ -1,5 +1,35 @@
 [
   {
+    "version": "0.5.0",
+    "fecha": "2026-12-23",
+    "tipo": "novedad",
+    "datos": "igual",
+    "es": {
+      "titulo": "Conectar tu clave de OpenAI, paso a paso",
+      "cambios": [
+        "Una página nueva te guía en cuatro pasos, con enlaces y botones para copiar.",
+        "Te muestra cómo llenar la pantalla de ChatGPT, y te recuerda publicar otra vez.",
+        "Un botón prueba tu clave con una pregunta de verdad.",
+        "Si algo falla, te dice qué fue y cómo arreglarlo.",
+        "Cuando funciona, te muestra qué hacer después."
+      ],
+      "antes": "Seis renglones de texto, sin enlaces.",
+      "despues": "Cuatro pasos con enlaces, y un botón para probar."
+    },
+    "en": {
+      "titulo": "Connect your OpenAI key, step by step",
+      "cambios": [
+        "A new page guides you in four steps, with links and copy buttons.",
+        "It shows how to fill in the ChatGPT screen, and reminds you to publish again.",
+        "A button tests your key with a real question.",
+        "If something fails, it tells you what it was and how to fix it.",
+        "Once it works, it shows you what to do next."
+      ],
+      "antes": "Six lines of text, with no links.",
+      "despues": "Four steps with links, and a button to test."
+    }
+  },
+  {
     "version": "0.4.0",
     "fecha": "2026-12-23",
     "tipo": "novedad",

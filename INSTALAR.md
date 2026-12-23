@@ -31,11 +31,11 @@ Con esto la persona pregunta con sus palabras y pide tareas dentro de su sitio. 
 
 La clave es secreta. **Nunca pidas que la pegue en el chat**, y no la escribas en el código ni en `.openai/hosting.json`.
 
-1. Pide a la persona que entre en platform.openai.com, agregue saldo y ponga un límite de gasto mensual que detenga el uso.
-2. Pide que cree una clave (API key) y la copie.
-3. Guíala en ChatGPT: **Sites**, este sitio, **More actions**, **Settings**. Ahí agrega un secreto con el nombre `OPENAI_API_KEY` y pega la clave.
-4. Si **Mi negocio** no muestra **Conectado** después de unos minutos, publica el sitio otra vez.
-5. Pide que escriba en su oficina: *Resume cómo van mis cobros.* Debe contestar en menos de un minuto.
+1. Pide a la persona que abra **Mi negocio** en su sitio y toque **Conectar mi clave**. Esa página la guía en cuatro pasos, con los enlaces. Acompáñala si se detiene en alguno.
+2. Los tres primeros son suyos: revisar su saldo en OpenAI, crear la clave con un límite mensual, y guardarla en ChatGPT, en **Sites**, este sitio, **Más acciones** (More actions), **Configuración** (Settings), **Variables de entorno**, **Agregar variable**. En la columna **Clave** va el nombre exacto, `OPENAI_API_KEY`; en **Valor** va la clave, y **Secreto** queda encendido. Pídele que te avise cuando la guarde, sin decirte la clave.
+3. **Publica el sitio otra vez**, sin cambiar nada. El sitio no ve un secreto nuevo hasta que se publica de nuevo.
+4. Pide que toque **Ya publiqué, revisar**. Debe decir **Tu clave funciona** y mostrar una respuesta. Si dice otra cosa, la misma página explica qué arreglar.
+5. Pide que siga con **Qué hacer ahora**, en esa misma página.
 
 El sitio usa el modelo `gpt-6.1-terra`. Para usar otro, la persona agrega una variable con el nombre `OPENAI_MODEL`.
 

@@ -1,5 +1,6 @@
 // How the office does what the person asks. One-tap questions are answered here with the site's own numbers.
 // Anything else goes to OpenAI if the owner connected a key, or waits for the ChatGPT assistant if not.
+import { claveDe } from "./clave.js";
 import { Aviso } from "./datos/comun.js";
 import { leerFactura, listarFacturas } from "./datos/facturas.js";
 import { listarCuentas, proyectar, saldoDeHoy } from "./datos/flujo.js";
@@ -80,7 +81,7 @@ async function llamarOpenAI(env, cuerpo, limite) {
   try {
     r = await fetch(RESPUESTAS, {
       method: "POST",
-      headers: { authorization: `Bearer ${env.OPENAI_API_KEY}`, "content-type": "application/json" },
+      headers: { authorization: `Bearer ${claveDe(env)}`, "content-type": "application/json" },
       body: JSON.stringify(cuerpo),
       signal: AbortSignal.timeout(Math.max(1000, limite - Date.now())),
     });
@@ -154,7 +155,7 @@ const igual = (texto) => texto.normalize("NFD").replace(/[^\p{L}\p{N} ]/gu, "").
 export async function preguntar(env, db, ownerId, negocio, { texto = "", cual = "", area = "nora", clave = null }) {
   const t = TEXTOS[negocio.idioma];
   const elegida = Object.hasOwn(RAPIDAS, cual) ? cual : Object.keys(RAPIDAS).find((r) => igual(t.rapidas[r].pide) === igual(texto));
-  const via = elegida ? "sitio" : env.OPENAI_API_KEY ? "openai" : "chatgpt";
+  const via = elegida ? "sitio" : claveDe(env) ? "openai" : "chatgpt";
   const mesa = elegida ? RAPIDAS[elegida] : AREAS.includes(area) ? area : "nora";
   const { id, nueva } = await crearTarea(db, ownerId, {
     area: mesa, texto: elegida ? t.rapidas[elegida].pide : texto, estado: via === "chatgpt" ? "espera" : "trabajando", via, clave, ejemplo: negocio.es_ejemplo,

@@ -15,7 +15,11 @@ if (zona) {
 // A second click on a slow connection must not send the form twice.
 addEventListener("submit", (evento) => {
   const boton = evento.submitter;
-  setTimeout(() => boton && (boton.disabled = true));
+  setTimeout(() => {
+    if (!boton) return;
+    boton.disabled = true;
+    if (boton.dataset.espera) boton.textContent = boton.dataset.espera;
+  });
 });
 addEventListener("pageshow", (evento) => {
   if (evento.persisted) for (const boton of todos("button:disabled")) boton.disabled = false;

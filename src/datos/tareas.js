@@ -52,6 +52,12 @@ export async function leerTareas(db, ownerId, limite = 60) {
   return results.map(completar);
 }
 
+// OpenAI's last finished answer, good or bad: it says whether the owner's key works.
+export async function ultimaDeOpenAI(db, ownerId) {
+  const fila = await db.prepare("SELECT * FROM tareas WHERE owner_id = ? AND via = 'openai' AND estado IN ('lista', 'fallo') ORDER BY tarea_id DESC LIMIT 1").bind(ownerId).first();
+  return fila && completar(fila);
+}
+
 export async function leerTarea(db, ownerId, id) {
   const fila = await db.prepare("SELECT * FROM tareas WHERE owner_id = ? AND tarea_id = ?").bind(ownerId, id).first();
   if (!fila) throw new Aviso("tarea_no_existe", 404);

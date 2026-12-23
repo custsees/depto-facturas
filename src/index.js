@@ -1,3 +1,4 @@
+import { claveDe, estadoDeClave } from "./clave.js";
 import { buscarActualizacion, decidirActualizacion, leerActualizacion, leerFoto } from "./datos/actualizaciones.js";
 import { Aviso, leerActividad } from "./datos/comun.js";
 import { MAX_COPIA, exportar, restaurar } from "./datos/copia.js";
@@ -8,12 +9,13 @@ import { PERMISOS, cambiarIdioma, cambiarPermiso, guardarNegocio, guardarSaldo, 
 import { confirmarPago, quitarPago, registrarPago } from "./datos/pagos.js";
 import { guardarDireccion, guardarTema, leerPreferencias } from "./datos/preferencias.js";
 import { aprobarRecordatorio, guardarRecordatorio, marcarEnviado, rechazarRecordatorio } from "./datos/recordatorios.js";
-import { leerTarea, leerTareas, quitarTarea } from "./datos/tareas.js";
+import { leerTarea, leerTareas, quitarTarea, ultimaDeOpenAI } from "./datos/tareas.js";
 import { esZona, hoyEn } from "./dinero.js";
 import { responderMcp } from "./mcp.js";
 import { preguntar } from "./nora.js";
 import { AREAS, mirarOficina } from "./oficina.js";
 import { paginaActualizar } from "./paginas/actualizar.js";
+import { paginaClave } from "./paginas/clave.js";
 import { datosDe, detalle, formulario, impresa, lista } from "./paginas/facturas.js";
 import { flujo } from "./paginas/flujo.js";
 import { h } from "./paginas/html.js";
@@ -127,8 +129,13 @@ async function ver(url, env, ownerId, negocio, idioma, tema, ctx) {
     return paginaHtml(marco({ ...base, aqui: "flujo", titulo: t.flujo, cuerpo: flujo({ idioma, negocio, p, cuentas, hoy, clave: crypto.randomUUID() }) }));
   }
   if (ruta === "/negocio") {
-    const cuerpo = miNegocio({ idioma, negocio, actividad: await leerActividad(db, ownerId), conectado: Boolean(env.OPENAI_API_KEY) });
+    const cuerpo = miNegocio({ idioma, negocio, actividad: await leerActividad(db, ownerId), clave: await estadoDeClave(env, db, ownerId) });
     return paginaHtml(marco({ ...base, aqui: "negocio", titulo: t.miNegocio, cuerpo }));
+  }
+  if (ruta === "/clave") {
+    const direccion = (await sinDetener(() => leerPreferencias(db, ownerId), "la dirección"))?.direccion ?? "";
+    const cuerpo = paginaClave({ idioma, negocio, k: await estadoDeClave(env, db, ownerId), direccion });
+    return paginaHtml(marco({ ...base, aqui: "negocio", titulo: t.clave.titulo, cuerpo }));
   }
   if (ruta === "/actualizar") {
     return paginaHtml(marco({ ...base, aqui: "negocio", titulo: t.version.seccion, cuerpo: paginaActualizar({ idioma, a: await leerActualizacion(db, ownerId) }) }));
@@ -214,7 +221,16 @@ async function hacer(ruta, d, env, ownerId, negocio) {
       return ["/", "sin_ejemplos"];
     case "/permiso":
       await cambiarPermiso(db, ownerId, negocio, uno("permiso"));
-      return ["/negocio", "negocio"];
+      return [volver("/negocio"), "negocio"];
+    case "/clave/probar": {
+      if (!claveDe(env)) return ["/clave?problema=sin_clave#paso4"];
+      // The test is a real question, so it proves the whole way. A failed test doesn't stay in the list of tasks.
+      const { prueba } = TEXTOS[negocio.idioma].clave;
+      const ultima = await ultimaDeOpenAI(db, ownerId);
+      await preguntar(env, db, ownerId, negocio, { texto: prueba });
+      if (ultima?.estado === "fallo" && ultima.texto === prueba) await quitarTarea(db, ownerId, ultima.tarea_id);
+      return ["/clave"];
+    }
     case "/actualizar/buscar":
       try {
         await buscarActualizacion(db, ownerId);
@@ -291,13 +307,13 @@ async function explicar(error, { url, d, env, db, ownerId, negocio, idioma, tema
     if (d && ruta === "/negocio/guardar") {
       const datos = Object.fromEntries([...d.entries()].map(([n, v]) => [n, String(v)]));
       const propio = negocio && !negocio.es_ejemplo;
-      return mostrar(propio ? miNegocio({ idioma, negocio, actividad: await leerActividad(db, ownerId), conectado: Boolean(env.OPENAI_API_KEY), datos }) : bienvenida({ idioma, negocio, datos }));
+      return mostrar(propio ? miNegocio({ idioma, negocio, actividad: await leerActividad(db, ownerId), clave: await estadoDeClave(env, db, ownerId), datos }) : bienvenida({ idioma, negocio, datos }));
     }
   } catch (otro) {
     console.error("Error al explicar", otro?.message);
   }
   const factura = idDe(d?.get("factura"));
-  const destino = factura ? `/factura/${factura}` : ruta.startsWith("/cuenta") || ruta === "/saldo" ? "/flujo" : ruta.startsWith("/actualizar") ? "/actualizar" : "/";
+  const destino = factura ? `/factura/${factura}` : ruta.startsWith("/cuenta") || ruta === "/saldo" ? "/flujo" : ruta.startsWith("/actualizar") ? "/actualizar" : ruta.startsWith("/clave") ? "/clave" : "/";
   return mostrar(h`<p style="margin-top:1.5rem"><a class="boton" href="${destino}">${t.volver}</a></p>`);
 }
 
