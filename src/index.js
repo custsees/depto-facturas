@@ -3,9 +3,11 @@ import { buscarActualizacion, decidirActualizacion, leerActualizacion, leerFoto 
 import { Aviso } from "./datos/comun.js";
 import { MAX_COPIA, exportar, restaurar } from "./datos/copia.js";
 import { cargarEjemplos, quitarEjemplos } from "./datos/ejemplos.js";
+import { aprobarEstimado, crearEstimado, editarEstimado, facturarEstimado, leerEstimado, listarEstimados, moverEstimado, SE_EDITA } from "./datos/estimados.js";
 import { anularFactura, aprobarFactura, crearBorrador, descartarFactura, editarBorrador, leerFactura, listarClientes, listarFacturas } from "./datos/facturas.js";
 import { agregarCuenta, listarCuentas, pagarCuenta, proyectar, quitarCuenta, saldoDeHoy } from "./datos/flujo.js";
-import { PERMISOS, cambiarIdioma, cambiarPermiso, guardarNegocio, guardarSaldo, leerNegocio } from "./datos/negocio.js";
+import { MAX_LOGO, guardarLogo, leerLogo, quitarLogo } from "./datos/marca.js";
+import { PERMISOS, cambiarIdioma, cambiarPermiso, guardarEnlace, guardarNegocio, guardarSaldo, leerNegocio } from "./datos/negocio.js";
 import { confirmarPago, quitarPago, registrarPago } from "./datos/pagos.js";
 import { guardarDireccion, guardarTema, leerPreferencias } from "./datos/preferencias.js";
 import { aprobarRecordatorio, guardarRecordatorio, marcarEnviado, rechazarRecordatorio } from "./datos/recordatorios.js";
@@ -17,6 +19,7 @@ import { preguntar } from "./nora.js";
 import { AREAS, mirarOficina } from "./oficina.js";
 import { paginaActualizar } from "./paginas/actualizar.js";
 import { paginaClave } from "./paginas/clave.js";
+import { detalleEstimado, estimadoImpreso, listaEstimados, sePuedeVer } from "./paginas/estimados.js";
 import { datosDe, detalle, formulario, impresa, lista } from "./paginas/facturas.js";
 import { flujo } from "./paginas/flujo.js";
 import { h } from "./paginas/html.js";
@@ -37,6 +40,7 @@ const CABECERAS = {
   "x-content-type-options": "nosniff",
 };
 const MAX_FORMULARIO = 100_000;
+const LIMITES = { "/restaurar": MAX_COPIA, "/marca/logo": MAX_LOGO + 10_000 };
 
 const paginaHtml = (texto, status = 200) =>
   new Response(texto, { status, headers: { ...CABECERAS, "content-type": "text/html; charset=utf-8" } });
@@ -56,12 +60,12 @@ function vieneDeEstaPagina(request, url) {
   return sitio ? sitio === "same-origin" : request.headers.get("origin") === url.origin;
 }
 
-function datosFactura(d) {
+function datosDocumento(d) {
   const [descripcion, cantidad, precio] = ["descripcion", "cantidad", "precio"].map((n) => d.getAll(n).map(String));
   const uno = (n) => String(d.get(n) ?? "").trim();
   return {
     cliente: uno("cliente"), idioma: uno("idioma"), telefono: uno("telefono"), correo: uno("correo"), emision: uno("emision"),
-    vence: uno("vence"), impuesto: uno("impuesto"), nota: uno("nota"),
+    vence: uno("vence"), impuesto: uno("impuesto"), deposito: uno("deposito"), nota: uno("nota"),
     partidas: descripcion.map((texto, i) => ({ descripcion: texto, cantidad: cantidad[i] ?? "1", precio: precio[i] ?? "" })),
   };
 }
@@ -131,13 +135,21 @@ async function ver(url, env, ownerId, negocio, idioma, tema, ctx) {
     const cuerpo = formulario({ idioma, negocio, hoy, clientes: await listarClientes(db, ownerId), clave: crypto.randomUUID() });
     return paginaHtml(marco({ ...base, aqui: "facturas", titulo: t.nuevaFactura, cuerpo }));
   }
+  if (ruta === "/estimados") {
+    const cuerpo = listaEstimados({ idioma, estimados: await listarEstimados(db, ownerId, hoy), ver: url.searchParams.get("ver") });
+    return paginaHtml(marco({ ...base, aqui: "facturas", titulo: t.estimado.titulo, cuerpo }));
+  }
+  if (ruta === "/estimados/nuevo") {
+    const cuerpo = formulario({ tipo: "estimado", idioma, negocio, hoy, clientes: await listarClientes(db, ownerId), clave: crypto.randomUUID() });
+    return paginaHtml(marco({ ...base, aqui: "facturas", titulo: t.estimado.nuevo, cuerpo }));
+  }
   if (ruta === "/flujo") {
     const cuentas = await listarCuentas(db, ownerId);
     const p = proyectar({ hoy, saldo: await saldoDeHoy(db, ownerId, negocio), facturas: await listarFacturas(db, ownerId, hoy), cuentas });
     return paginaHtml(marco({ ...base, aqui: "flujo", titulo: t.flujo, cuerpo: flujo({ idioma, negocio, p, cuentas, hoy, clave: crypto.randomUUID() }) }));
   }
   if (ruta === "/negocio") {
-    const cuerpo = miNegocio({ idioma, negocio, clave: await estadoDeClave(env, db, ownerId) });
+    const cuerpo = miNegocio({ idioma, negocio, clave: await estadoDeClave(env, db, ownerId), logo: await leerLogo(db, ownerId) });
     return paginaHtml(marco({ ...base, aqui: "negocio", titulo: t.miNegocio, cuerpo }));
   }
   if (ruta === "/clave") {
@@ -158,18 +170,30 @@ async function ver(url, env, ownerId, negocio, idioma, tema, ctx) {
       headers: { ...CABECERAS, "content-type": "application/json", "content-disposition": `attachment; filename="oficina-de-finanzas-${hoy}.json"` },
     });
   }
-  const partes = /^\/factura\/(\d{1,9})(\/editar|\/imprimir)?$/.exec(ruta);
+  const partes = /^\/(factura|estimado)\/(\d{1,9})(\/editar|\/imprimir)?$/.exec(ruta);
   if (!partes) throw new Aviso("no_encontrado", 404);
-  const f = await leerFactura(db, ownerId, Number(partes[1]), hoy);
+  const [, tipo, numero, parte] = partes;
+  if (tipo === "estimado") {
+    const e = await leerEstimado(db, ownerId, Number(numero), hoy);
+    const mostrar = (cuerpo) => paginaHtml(marco({ ...base, aqui: "facturas", titulo: `${e.codigo} · ${e.cliente}`, cuerpo }));
+    if (parte === "/editar") {
+      if (!SE_EDITA.persona.includes(e.estado)) throw new Aviso("estimado_cerrado", 409);
+      return mostrar(formulario({ tipo, idioma, negocio, hoy, clientes: await listarClientes(db, ownerId), datos: datosDe(e), previo: { id: e.estimado_id, version: e.version } }));
+    }
+    if (parte !== "/imprimir") return mostrar(detalleEstimado({ idioma, negocio, e }));
+    if (!sePuedeVer(e)) throw new Aviso("no_encontrado", 404);
+    return mostrar(estimadoImpreso({ negocio, logo: await leerLogo(db, ownerId), e, idioma }));
+  }
+  const f = await leerFactura(db, ownerId, Number(numero), hoy);
   const titulo = `${f.codigo} · ${f.cliente}`;
-  if (partes[2] === "/editar") {
+  if (parte === "/editar") {
     if (f.estado !== "borrador") throw new Aviso("ya_aprobada", 409);
-    const cuerpo = formulario({ idioma, negocio, hoy, clientes: await listarClientes(db, ownerId), datos: datosDe(f), factura: f });
+    const cuerpo = formulario({ idioma, negocio, hoy, clientes: await listarClientes(db, ownerId), datos: datosDe(f), previo: { id: f.factura_id, version: f.version } });
     return paginaHtml(marco({ ...base, aqui: "facturas", titulo, cuerpo }));
   }
-  if (partes[2] === "/imprimir") {
+  if (parte === "/imprimir") {
     if (f.estado !== "aprobada") throw new Aviso("no_encontrado", 404);
-    return paginaHtml(marco({ ...base, aqui: "facturas", titulo, cuerpo: impresa({ negocio, f, idioma }) }));
+    return paginaHtml(marco({ ...base, aqui: "facturas", titulo, cuerpo: impresa({ negocio, logo: await leerLogo(db, ownerId), f, idioma }) }));
   }
   return paginaHtml(marco({ ...base, aqui: "facturas", titulo, cuerpo: detalle({ idioma, negocio, hoy, f, clave: crypto.randomUUID() }) }));
 }
@@ -254,9 +278,9 @@ async function hacer(ruta, d, env, ownerId, negocio) {
       await guardarSaldo(db, ownerId, negocio, uno("saldo"));
       return ["/flujo", "saldo"];
     case "/facturas/nueva":
-      return [`/factura/${await crearBorrador(db, ownerId, datosFactura(d), "persona", { clave: uno("clave") || null })}`, "borrador"];
+      return [`/factura/${await crearBorrador(db, ownerId, datosDocumento(d), "persona", { clave: uno("clave") || null })}`, "borrador"];
     case "/factura/editar":
-      await editarBorrador(db, ownerId, id("factura"), id("version"), datosFactura(d), "persona", hoy);
+      await editarBorrador(db, ownerId, id("factura"), id("version"), datosDocumento(d), "persona", hoy);
       return [`/factura/${id("factura")}`, "borrador"];
     case "/factura/aprobar":
       await aprobarFactura(db, ownerId, id("factura"), id("version"));
@@ -267,6 +291,36 @@ async function hacer(ruta, d, env, ownerId, negocio) {
     case "/factura/anular":
       await anularFactura(db, ownerId, id("factura"));
       return [`/factura/${id("factura")}`, "anulada"];
+    case "/estimados/nuevo":
+      return [`/estimado/${await crearEstimado(db, ownerId, datosDocumento(d), "persona", { clave: uno("clave") || null })}`, "estimado_borrador"];
+    case "/estimado/editar":
+      await editarEstimado(db, ownerId, id("estimado"), id("version"), datosDocumento(d), "persona", hoy);
+      return [`/estimado/${id("estimado")}`, "estimado_borrador"];
+    case "/estimado/aprobar":
+      await aprobarEstimado(db, ownerId, id("estimado"), id("version"), hoy);
+      return [`/estimado/${id("estimado")}#enviar`, "estimado_aprobado"];
+    case "/estimado/descartar":
+      await moverEstimado(db, ownerId, id("estimado"), id("version"), "descartado", hoy);
+      return [volver("/estimados"), "estimado_descartado"];
+    case "/estimado/aceptar":
+      await moverEstimado(db, ownerId, id("estimado"), id("version"), "aceptado", hoy);
+      return [`/estimado/${id("estimado")}`, "estimado_aceptado"];
+    case "/estimado/rechazar":
+      await moverEstimado(db, ownerId, id("estimado"), id("version"), "rechazado", hoy);
+      return [`/estimado/${id("estimado")}`, "estimado_rechazado"];
+    case "/estimado/facturar": {
+      const aprobar = uno("aprobar") === "1";
+      const factura = await facturarEstimado(db, ownerId, id("estimado"), id("version"), { hoy, dias: negocio.dias_pago, aprobar });
+      return aprobar ? [`/factura/${factura}#enviar`, "estimado_facturado"] : [`/factura/${factura}`, "estimado_cambiar"];
+    }
+    case "/marca/enlace":
+      return ["/negocio#marca", (await guardarEnlace(db, ownerId, negocio, uno("enlace"))) ? "enlace" : "enlace_quitado"];
+    case "/marca/logo":
+      await guardarLogo(db, ownerId, negocio, d.get("logo"));
+      return ["/negocio#marca", "logo"];
+    case "/marca/logo/quitar":
+      await quitarLogo(db, ownerId, negocio);
+      return ["/negocio#marca", "logo_quitado"];
     case "/pago/registrar":
       await registrarPago(db, ownerId, id("factura"), objeto(), hoy, uno("clave") || null);
       return [`/factura/${id("factura")}`, "pago"];
@@ -308,20 +362,24 @@ async function explicar(error, { url, d, env, db, ownerId, negocio, idioma, tema
   const mostrar = (cuerpo) => paginaHtml(marco({ negocio, idioma, tema, titulo: t.departamento, problema, cuerpo }), status);
   const ruta = url.pathname;
   try {
-    if (d && status === 400 && (ruta === "/facturas/nueva" || ruta === "/factura/editar")) {
-      const factura = ruta === "/factura/editar" ? { factura_id: idDe(d.get("factura")), version: idDe(d.get("version")) } : null;
-      return mostrar(formulario({ idioma, negocio, hoy: hoyEn(negocio.zona), clientes: await listarClientes(db, ownerId), datos: datosFactura(d), factura, clave: String(d.get("clave") ?? "") }));
+    if (d && status === 400 && ["/facturas/nueva", "/factura/editar", "/estimados/nuevo", "/estimado/editar"].includes(ruta)) {
+      const tipo = ruta.startsWith("/estimado") ? "estimado" : "factura";
+      const previo = ruta.endsWith("/editar") ? { id: idDe(d.get(tipo)), version: idDe(d.get("version")) } : null;
+      return mostrar(formulario({ tipo, idioma, negocio, hoy: hoyEn(negocio.zona), clientes: await listarClientes(db, ownerId), datos: datosDocumento(d), previo, clave: String(d.get("clave") ?? "") }));
+    }
+    if (d && negocio && ruta === "/marca/enlace") {
+      return mostrar(miNegocio({ idioma, negocio, clave: await estadoDeClave(env, db, ownerId), logo: await leerLogo(db, ownerId), enlace: String(d.get("enlace") ?? "") }));
     }
     if (d && ruta === "/negocio/guardar") {
       const datos = Object.fromEntries([...d.entries()].map(([n, v]) => [n, String(v)]));
       const propio = negocio && !negocio.es_ejemplo;
-      return mostrar(propio ? miNegocio({ idioma, negocio, clave: await estadoDeClave(env, db, ownerId), datos }) : bienvenida({ idioma, negocio, datos }));
+      return mostrar(propio ? miNegocio({ idioma, negocio, clave: await estadoDeClave(env, db, ownerId), logo: await leerLogo(db, ownerId), datos }) : bienvenida({ idioma, negocio, datos }));
     }
   } catch (otro) {
     console.error("Error al explicar", otro?.message);
   }
-  const factura = idDe(d?.get("factura"));
-  const destino = factura ? `/factura/${factura}` : ruta.startsWith("/cuenta") || ruta === "/saldo" ? "/flujo" : ruta.startsWith("/actualizar") ? "/actualizar" : ruta.startsWith("/clave") ? "/clave" : "/";
+  const [factura, estimado] = ["factura", "estimado"].map((n) => idDe(d?.get(n)));
+  const destino = factura ? `/factura/${factura}` : estimado ? `/estimado/${estimado}` : ruta.startsWith("/marca") ? "/negocio#marca" : ruta.startsWith("/cuenta") || ruta === "/saldo" ? "/flujo" : ruta.startsWith("/actualizar") ? "/actualizar" : ruta.startsWith("/clave") ? "/clave" : "/";
   return mostrar(h`<p style="margin-top:1.5rem"><a class="boton" href="${destino}">${t.volver}</a></p>`);
 }
 
@@ -352,7 +410,7 @@ export default {
       }
       // Read with a limit of its own, because the size header can be missing.
       const bytes = await request.arrayBuffer();
-      if (bytes.byteLength > (url.pathname === "/restaurar" ? MAX_COPIA : MAX_FORMULARIO)) throw new Aviso("archivo_grande", 413);
+      if (bytes.byteLength > (LIMITES[url.pathname] ?? MAX_FORMULARIO)) throw new Aviso("archivo_grande", 413);
       estado.d = await new Response(bytes, { headers: { "content-type": request.headers.get("content-type") ?? "" } }).formData();
       if (!estado.negocio && estado.d.get("idioma") === "en") estado.idioma = "en";
       const [destino, hecho] = await hacer(url.pathname, estado.d, env, ownerId, estado.negocio);

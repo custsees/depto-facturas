@@ -2,6 +2,7 @@
 // Anything else goes to OpenAI if the owner connected a key, or waits for the ChatGPT assistant if not.
 import { claveDe } from "./clave.js";
 import { Aviso } from "./datos/comun.js";
+import { listarEstimados } from "./datos/estimados.js";
 import { leerFactura, listarFacturas } from "./datos/facturas.js";
 import { listarCuentas, proyectar, saldoDeHoy } from "./datos/flujo.js";
 import { sumarMes } from "./datos/pagos.js";
@@ -15,7 +16,7 @@ import { TEXTOS, recordatorio } from "./textos.js";
 
 // The one-tap questions, and the desk that answers each one.
 export const RAPIDAS = {
-  hoy: "nora", recordar: "cobros", quien_debe: "cobros", alcanza: "flujo", entro: "pagos", por_pagar: "cuentas", mes: "facturas", mas_bajo: "flujo", borradores: "facturas",
+  hoy: "nora", recordar: "cobros", quien_debe: "cobros", alcanza: "flujo", entro: "pagos", por_pagar: "cuentas", mes: "facturas", mas_bajo: "flujo", borradores: "facturas", estimados: "facturas",
 };
 export const EN_INICIO = ["hoy", "quien_debe", "alcanza"];
 
@@ -54,7 +55,11 @@ async function rapida(cual, db, ownerId, negocio) {
       return { respuesta: t.dice(p.eventos.filter((e) => e.tipo === "sale" && e.fecha <= sumarDias(hoy, 6)), p.sale) };
     }
     case "borradores":
-      return { respuesta: t.dice(facturas.filter((f) => f.estado === "borrador")) };
+      return { respuesta: t.dice([...facturas, ...(await listarEstimados(db, ownerId, hoy))].filter((f) => f.estado === "borrador")) };
+    case "estimados": {
+      const estimados = await listarEstimados(db, ownerId, hoy);
+      return { respuesta: t.dice(estimados.filter((e) => e.estado === "aprobado"), estimados.filter((e) => e.situacion === "aceptado")) };
+    }
     default:
       return { respuesta: t.dice(await sumarMes(db, ownerId, hoy.slice(0, 7)), hoy) };
   }
@@ -140,7 +145,7 @@ async function pensar(env, db, ownerId, negocio, area, texto) {
       const hecho = herramienta ? await ejecutar(herramienta, args, db, ownerId) : { texto: "Esa herramienta no existe.", falta: "" };
       falta ||= hecho.falta;
       if (hecho.guardado) {
-        guardados.set(`${hecho.guardado.que}-${hecho.guardado.factura_id}`, hecho.guardado);
+        guardados.set(JSON.stringify(hecho.guardado), hecho.guardado);
         escrita = herramienta.area;
       } else leida = herramienta?.area ?? leida;
       input.push({ type: "function_call_output", call_id: pedido.call_id, output: hecho.texto });

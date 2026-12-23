@@ -1,6 +1,7 @@
 // One look at the whole office: what each desk has, what waits for the person and what to do today.
 // The page and the assistants read it from here, so both always say the same.
 import { leerActividad } from "./datos/comun.js";
+import { DIAS_SIN_RESPUESTA, listarEstimados } from "./datos/estimados.js";
 import { codigoDe, listarFacturas } from "./datos/facturas.js";
 import { listarCuentas, proyectar, saldoDeHoy } from "./datos/flujo.js";
 import { sumarMes } from "./datos/pagos.js";
@@ -9,15 +10,15 @@ import { dinero, sumarDias } from "./dinero.js";
 import { TEXTOS, fechaCorta, haceCuanto } from "./textos.js";
 
 export const AREAS = ["facturas", "cobros", "pagos", "cuentas", "flujo"];
-export const AREA_DE = { factura: "facturas", recordatorio: "cobros", pago: "pagos" };
+export const AREA_DE = { factura: "facturas", estimado: "facturas", recordatorio: "cobros", pago: "pagos" };
 const RECIENTE = 5 * 60_000;
 
 // The desk each recorded action belongs to. The rest is Nora's.
 export const areaDeActo = (accion) => ({ ...AREA_DE, cuenta: "cuentas", saldo: "flujo" })[accion.split("_")[0]] ?? "nora";
 
-// Everything that waits for the person: drafts, reminders and proposed payments.
+// Everything that waits for the person: drafts of invoices and estimates, reminders and proposed payments.
 // "conMensaje" has the invoices with a reminder already prepared or approved.
-async function leerPendientes(db, ownerId, facturas) {
+async function leerPendientes(db, ownerId, facturas, estimados) {
   const [recordatorios, pagos] = await db.batch([
     db.prepare("SELECT * FROM recordatorios WHERE owner_id = ? AND estado IN ('pendiente', 'aprobado') ORDER BY recordatorio_id").bind(ownerId),
     db.prepare("SELECT * FROM pagos WHERE owner_id = ? AND estado = 'propuesto' ORDER BY pago_id").bind(ownerId),
@@ -29,6 +30,7 @@ async function leerPendientes(db, ownerId, facturas) {
       ...pagos.results.map((p) => ({ tipo: "pago", f: de(p.factura_id), p })),
       ...recordatorios.results.filter((r) => r.estado === "pendiente").map((r) => ({ tipo: "recordatorio", f: de(r.factura_id), r })),
       ...facturas.filter((f) => f.estado === "borrador").map((f) => ({ tipo: "factura", f })),
+      ...estimados.filter((e) => e.estado === "borrador").map((f) => ({ tipo: "estimado", f })),
     ],
   };
 }
@@ -49,9 +51,10 @@ export async function mirarOficina(db, ownerId, negocio, hoy) {
   const { idioma } = negocio;
   const t = TEXTOS[idioma];
   const facturas = await listarFacturas(db, ownerId, hoy);
+  const estimados = await listarEstimados(db, ownerId, hoy);
   const cuentas = await listarCuentas(db, ownerId);
   const tareas = await leerTareas(db, ownerId, 40);
-  const { pendientes, conMensaje } = await leerPendientes(db, ownerId, facturas);
+  const { pendientes, conMensaje } = await leerPendientes(db, ownerId, facturas, estimados);
   const trabajos = ultimosTrabajos(await leerActividad(db, ownerId), tareas, t);
   const mes = await sumarMes(db, ownerId, hoy.slice(0, 7));
   const p = proyectar({ hoy, saldo: await saldoDeHoy(db, ownerId, negocio), facturas, cuentas });
@@ -62,7 +65,11 @@ export async function mirarOficina(db, ownerId, negocio, hoy) {
   const suma = (l) => l.reduce((s, f) => s + f.saldo, 0);
   const abiertas = facturas.filter((f) => f.estado === "aprobada" && f.saldo > 0);
   const vencidas = abiertas.filter((f) => f.vence < hoy);
-  const borradores = facturas.filter((f) => f.estado === "borrador");
+  const borradores = pendientes.filter((d) => AREA_DE[d.tipo] === "facturas");
+  const esperan = estimados.filter((e) => e.estado === "aprobado");
+  const aceptados = estimados.filter((e) => e.situacion === "aceptado");
+  const sinDeposito = abiertas.filter((f) => f.falta_deposito > 0);
+  const sumar = (l, campo) => monto(l.reduce((s, x) => s + x[campo], 0));
   const pagar = (dias) => p.eventos.filter((e) => e.tipo === "sale" && e.fecha < sumarDias(hoy, dias));
   const total = (eventos) => eventos.reduce((s, e) => s + e.importe, 0);
   const falta = p.minimo.saldo < 0;
@@ -75,7 +82,7 @@ export async function mirarOficina(db, ownerId, negocio, hoy) {
     flujo: [t.lineas.flujo(falta, corto(Math.abs(p.minimo.saldo)), dia(p.minimo.fecha)), falta],
   };
   const datos = {
-    facturas: [[n.borradores, borradores.length], [n.porCobrar, abiertas.length]],
+    facturas: [[n.borradores, borradores.length], [n.porCobrar, abiertas.length], [n.estimados, esperan.length]],
     cobros: [[n.porCobrar, monto(suma(abiertas))], [n.vencido, monto(suma(vencidas)), vencidas.length > 0]],
     pagos: [[n.recibido, monto(mes.recibido)], [n.porConfirmar, pendientes.filter((d) => d.tipo === "pago").length]],
     cuentas: [[n.semana, monto(total(pagar(7)))], [n.mes, monto(p.sale)]],
@@ -97,10 +104,16 @@ export async function mirarOficina(db, ownerId, negocio, hoy) {
   const pronto = pagar(3);
   const sinMensaje = vencidas.filter((f) => !conMensaje.has(f.factura_id));
   const vencenHoy = abiertas.filter((f) => f.vence === hoy);
+  const callados = esperan.filter((e) => e.emision <= sumarDias(hoy, -DIAS_SIN_RESPUESTA));
+  const deFacturas =
+    (vencenHoy.length && r.facturas(vencenHoy.length, monto(suma(vencenHoy)))) ||
+    (aceptados.length && r.aceptados(aceptados.length, sumar(aceptados, "total_centavos"))) ||
+    (callados.length && r.sinRespuesta(callados.length, sumar(callados, "total_centavos")));
   const ronda = [
     pronto.length > 0 && { area: "cuentas", texto: r.cuentas(pronto.length, pronto[0].nombre, monto(total(pronto)), pronto.some((e) => e.atrasada)) },
     sinMensaje.length > 0 && { area: "cobros", texto: r.cobros(sinMensaje.length, monto(suma(sinMensaje))) },
-    vencenHoy.length > 0 && { area: "facturas", texto: r.facturas(vencenHoy.length, monto(suma(vencenHoy))) },
+    sinDeposito.length > 0 && { area: "pagos", texto: r.pagos(sinDeposito.length, sumar(sinDeposito, "falta_deposito")) },
+    deFacturas && { area: "facturas", texto: deFacturas },
     falta && { area: "flujo", texto: r.flujo(monto(-p.minimo.saldo), dia(p.minimo.fecha)) },
   ].filter(Boolean);
 

@@ -10,6 +10,15 @@ export function aCentavos(valor) {
   return centavos <= MAX_CENTAVOS ? centavos : null;
 }
 
+// A deposit is an amount or a part of the total: "300" or "50%". Empty means none.
+export function aDeposito(valor, total) {
+  const texto = String(valor ?? "").trim();
+  if (!texto) return 0;
+  const parte = /^(\d{1,3}(?:\.\d{1,2})?)\s*%$/.exec(texto);
+  const centavos = parte ? Math.round((total * Number(parte[1])) / 100) : aCentavos(texto);
+  return centavos !== null && centavos <= total ? centavos : null;
+}
+
 export const dinero = (centavos, idioma = "es") =>
   new Intl.NumberFormat(idioma === "en" ? "en-US" : "es-US", { style: "currency", currency: "USD" }).format(centavos / 100).replace("-", "−");
 

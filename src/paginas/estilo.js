@@ -104,6 +104,8 @@ details summary{cursor:pointer;padding:.6rem 0;text-decoration:underline;text-un
 .frase{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1rem;align-items:center}
 .nora{padding-top:2.5rem}.paso{max-width:34rem;margin-top:2rem}.paso+.paso{margin-top:2.25rem}.conpasos .paso{margin-top:2rem}.pasos-pie{margin-top:1.5rem}
 @media print{.tope,.ejemplo,.noimprime{display:none!important}body{background:#fff;color:#000;font-size:11pt}}
+.logo{display:block;background:#fff;max-width:15rem;max-height:7.5rem;object-fit:contain;object-position:left}.papel .logo{margin-bottom:.75rem}.mitades{width:max-content;margin-top:1.25rem}.medio{max-width:12rem}
+.pagar{display:flex;flex-wrap:wrap;gap:.75rem 1.25rem;align-items:center;margin-top:2rem}.pagar a{padding:.8rem 1.6rem;border-radius:.7rem;background:var(--tinta);color:var(--papel);font-weight:700;text-decoration:none;print-color-adjust:exact;-webkit-print-color-adjust:exact}.direccion{overflow-wrap:anywhere;font-size:.9375rem}.firma{display:grid;grid-template-columns:2fr 1fr;gap:2rem;margin-top:4.5rem}.firma span{border-top:1px solid var(--tinta);padding-top:.35rem;font-size:.9375rem}
 .papel{max-width:46rem;margin-top:2rem}.papel header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:1.5rem;margin-bottom:2rem}.papel header>:last-child{text-align:right}
 @media(prefers-reduced-motion:no-preference){.boton,button{transition:opacity .15s}}
 `;

@@ -12,13 +12,15 @@ A private finance office for [ChatGPT Sites](https://learn.chatgpt.com/docs/site
 
 One page shows a 3D finance office with five areas around Nora, who coordinates it. Each area has its own color, the same in the drawing, the lists and its pages. Tap one to see its numbers and what it can do.
 
-- **Invoices:** drafts, exact totals, automatic numbers, and a page to print or save as PDF in the customer's language.
+- **Invoices:** drafts, exact totals, automatic numbers, and a page to print or save as PDF in the customer's language, with the owner's logo.
+- **Estimates:** a price before the invoice, with a message ready to send. The owner notes the customer's answer, and one tap turns a yes into an invoice.
+- **Deposits:** an amount or a part of the total, on estimates and invoices. Any payment counts toward it.
 - **Collections:** who owes, since when, and reminders in the customer's language. The person approves each one and sends it from their own WhatsApp or email.
-- **Payments:** full or partial. A payment can't exceed the balance, and a mistake is voided, never erased.
+- **Payments:** full or partial. A payment can't exceed the balance, and a mistake is voided, never erased. The owner can add a payment link from their own PayPal, Stripe or Square account, and it appears as a button on what the customer receives.
 - **Bills:** what the business has to pay and when, including the ones that repeat.
 - **Cash flow:** money expected in and out over the next 30 days. Overdue invoices stay apart, because nobody knows when they will be paid.
 
-**Tu día** says what to do today: bills about to be due, overdue invoices without a reminder, and days when money runs short. Everything that waits for a decision appears under **Necesita tu decisión**. One backup file holds everything and restores into an empty office. The page can be white or black.
+**Tu día** says what to do today: bills about to be due, overdue invoices without a reminder, accepted estimates without an invoice, missing deposits, and days when money runs short. Everything that waits for a decision appears under **Necesita tu decisión**. One backup file holds everything and restores into an empty office. The page can be white or black.
 
 ## Questions and tasks
 
@@ -40,7 +42,7 @@ The page `/trabajo` ("Quién hizo qué") shows each agent's work by day, from th
 | Borradores | Yes | Yes | No |
 | Con tu aprobación | Yes | Yes | Yes |
 
-The site enforces the level. No tool approves, confirms, sends or deletes anything: only a person can, on the page.
+The site enforces the level. No tool approves, confirms, sends or deletes anything: only a person can, on the page. The payment link and the logo are also set only on the page, and the site refuses a reminder or a note from an assistant with any other link.
 
 ## Updates
 
@@ -55,13 +57,13 @@ To install one, ChatGPT follows [ACTUALIZAR.md](ACTUALIZAR.md). `scripts/actuali
 1. Change the number in `src/version.js` and `package.json`, and add an entry at the top of `novedades.json`, in both languages and without technical words. Use `importante` only for errors in money, data or security.
 2. If the change can be seen, take before and after pictures with the example data, never with real records. Add what each one shows to the entry (`antes` and `despues`, in both languages) and push the files to the branch `fotos`: `<version>/antes-es.webp`, `despues-es.webp`, `antes-en.webp` and `despues-en.webp`, 960 by 600 and under 150 KB, with a `README.md` that shows them. An installed office downloads them only when someone looks.
 3. Database changes only add: a new file in `drizzle/`, with a default value for every new column. Never edit a published file. The previous version must keep working with the new tables, because that is how a person goes back.
-4. A big new feature arrives turned off, with a switch in **Mi negocio**.
+4. A big feature that changes how the office already works arrives turned off, with a switch in **Mi negocio**. One that only adds pages doesn't need it.
 5. Before changing the tables again, save a copy from the last version in `test/versiones/` and add it to `PUBLICADAS` in `test/actualizar.test.mjs`.
 6. Run `npm test` and push the release commit as the branch `version-<version>`, before `novedades.json` reaches `main`, because the update guide downloads both versions from those branches. Then merge to `main`. Never change a `version-` branch after that.
 
 ## Limits
 
-One owner per site, US dollars, one tax rate per invoice. It doesn't take payments, send messages or give tax, legal or financial advice. Don't store card numbers, health details, Social Security numbers or information about children.
+One owner per site, US dollars, one tax rate per invoice. The site is private, so customers can't open it: they receive a message or a PDF, and the owner records their answer and their payments. It doesn't take payments, send messages or give tax, legal or financial advice. Don't store card numbers, health details, Social Security numbers or information about children.
 
 ## For developers
 

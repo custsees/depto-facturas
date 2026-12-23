@@ -2,13 +2,15 @@
 import { calcular } from "../dinero.js";
 import { tablasPropias } from "../personalizar.js";
 import { Aviso } from "./comun.js";
+import { esLogo } from "./marca.js";
+import { revisarEnlace } from "./negocio.js";
 
 const FORMATO = "depto-facturas";
 const COLUMNAS = {
   ...tablasPropias(),
-  negocio: ["nombre", "idioma", "zona", "dias_pago", "formas_pago", "impuesto_pb", "primer_numero", "saldo_centavos", "saldo_fecha", "saldo_en", "permiso", "es_ejemplo"],
+  negocio: ["nombre", "idioma", "zona", "dias_pago", "formas_pago", "impuesto_pb", "primer_numero", "saldo_centavos", "saldo_fecha", "saldo_en", "permiso", "es_ejemplo", "enlace_pago"],
   clientes: ["cliente_id", "clave", "nombre", "idioma", "telefono", "correo", "es_ejemplo"],
-  facturas: ["factura_id", "numero", "cliente_id", "emision", "vence", "impuesto_pb", "subtotal_centavos", "impuesto_centavos", "total_centavos", "nota", "estado", "version", "creado_por", "creado", "clave", "es_ejemplo"],
+  facturas: ["factura_id", "numero", "cliente_id", "emision", "vence", "impuesto_pb", "subtotal_centavos", "impuesto_centavos", "total_centavos", "nota", "estado", "version", "creado_por", "creado", "clave", "es_ejemplo", "deposito_centavos"],
   partidas: ["factura_id", "linea", "descripcion", "cantidad_centesimas", "precio_centavos", "importe_centavos"],
   pagos: ["pago_id", "factura_id", "fecha", "importe_centavos", "metodo", "estado", "creado_por", "creado", "clave"],
   recordatorios: ["recordatorio_id", "factura_id", "texto", "estado", "version", "creado_por", "creado"],
@@ -16,7 +18,13 @@ const COLUMNAS = {
   cuentas_pagadas: ["cuenta_id", "vence", "fecha", "importe_centavos", "creado"],
   actividad: ["actividad_id", "cuando", "quien", "accion", "factura_id", "antes", "despues", "es_ejemplo"],
   tareas: ["tarea_id", "area", "texto", "estado", "via", "respuesta", "problema", "falta_permiso", "guardados", "creado", "terminado", "clave", "es_ejemplo"],
+  estimados: ["estimado_id", "numero", "cliente_id", "emision", "vence", "impuesto_pb", "subtotal_centavos", "impuesto_centavos", "total_centavos", "deposito_centavos", "nota", "estado", "version", "factura_id", "creado_por", "creado", "clave", "es_ejemplo"],
+  partidas_estimado: ["estimado_id", "linea", "descripcion", "cantidad_centesimas", "precio_centavos", "importe_centavos"],
+  logos: ["tipo", "datos"],
 };
+// Copies made before a table or a column existed don't have it.
+const TABLAS_NUEVAS = ["tareas", "estimados", "partidas_estimado", "logos", ...Object.keys(tablasPropias())];
+const COLUMNAS_NUEVAS = { negocio: { enlace_pago: "" }, facturas: { deposito_centavos: 0 } };
 const TABLAS = Object.keys(COLUMNAS);
 export const MAX_COPIA = 20_000_000;
 
@@ -31,30 +39,37 @@ export async function exportar(db, ownerId) {
 function revisar(copia) {
   const malo = () => new Aviso("copia_invalida");
   if (copia?.formato !== FORMATO || copia.version !== 1 || typeof copia.tablas !== "object" || !copia.tablas) throw malo();
-  // Copies made before a table existed don't have it.
-  for (const tabla of ["tareas", ...Object.keys(tablasPropias())]) copia.tablas[tabla] ??= [];
+  for (const tabla of TABLAS_NUEVAS) copia.tablas[tabla] ??= [];
   for (const tabla of TABLAS) {
     const filas = copia.tablas[tabla];
     if (!Array.isArray(filas)) throw malo();
-    for (const fila of filas) {
+    if (COLUMNAS_NUEVAS[tabla]) copia.tablas[tabla] = filas.map((fila) => ({ ...COLUMNAS_NUEVAS[tabla], ...fila }));
+    for (const fila of copia.tablas[tabla]) {
       if (!fila || COLUMNAS[tabla].some((c) => !["string", "number"].includes(typeof fila[c]) && fila[c] !== null)) throw malo();
       for (const [c, valor] of Object.entries(fila)) if (/_centavos$|_id$/.test(c) && valor !== null && !Number.isInteger(valor)) throw malo();
     }
   }
-  const { negocio, facturas, partidas, pagos } = copia.tablas;
-  if (negocio.length !== 1) throw malo();
+  const { negocio, facturas, partidas, pagos, estimados, partidas_estimado: partidasEstimado, logos } = copia.tablas;
+  if (negocio.length !== 1 || logos.length > 1 || !logos.every(esLogo)) throw malo();
+  try {
+    if (revisarEnlace(negocio[0].enlace_pago) !== negocio[0].enlace_pago) throw malo();
+  } catch {
+    throw malo();
+  }
   for (const { guardados } of copia.tablas.tareas) {
     try {
-      if (!JSON.parse(guardados).every((g) => Number.isInteger(g.factura_id))) throw malo();
+      if (!JSON.parse(guardados).every((g) => Number.isInteger(g.factura_id ?? g.estimado_id))) throw malo();
     } catch {
       throw malo();
     }
   }
   // The file could have been edited by hand, so the totals must still add up.
+  const suma = (d, partidas) => calcular(partidas.map((p) => ({ cantidad: p.cantidad_centesimas, precio: p.precio_centavos })), d.impuesto_pb).total === d.total_centavos;
+  const conDeposito = (d) => d.deposito_centavos >= 0 && d.deposito_centavos <= d.total_centavos;
+  for (const e of estimados) if (!conDeposito(e) || !suma(e, partidasEstimado.filter((p) => p.estimado_id === e.estimado_id))) throw malo();
   for (const f of facturas) {
-    const lineas = partidas.filter((p) => p.factura_id === f.factura_id).map((p) => ({ cantidad: p.cantidad_centesimas, precio: p.precio_centavos }));
     const pagado = pagos.filter((p) => p.factura_id === f.factura_id && p.estado === "confirmado").reduce((s, p) => s + p.importe_centavos, 0);
-    if (calcular(lineas, f.impuesto_pb).total !== f.total_centavos || pagado > f.total_centavos) throw malo();
+    if (!conDeposito(f) || !suma(f, partidas.filter((p) => p.factura_id === f.factura_id)) || pagado > f.total_centavos) throw malo();
   }
 }
 

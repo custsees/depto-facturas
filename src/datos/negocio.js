@@ -34,6 +34,51 @@ function revisar(datos) {
   };
 }
 
+// Where the owner's customers pay: a link from their own PayPal, Stripe, Square or similar account.
+// Only the owner can change it, because whoever controls it receives the money.
+export const MAX_ENLACE = 200;
+export function revisarEnlace(valor) {
+  const texto = limpiar(valor, MAX_ENLACE);
+  if (!texto) return "";
+  try {
+    const url = new URL(/^[a-z][a-z\d+.-]*:/i.test(texto) ? texto : `https://${texto}`);
+    if (url.protocol === "https:" && !url.username && !url.password && /^[a-z\d-]+(\.[a-z\d-]+)+$/i.test(url.hostname) && url.href.length <= MAX_ENLACE) return url.href;
+  } catch {
+    // It isn't an address.
+  }
+  throw new Aviso("enlace_invalido");
+}
+
+export async function guardarEnlace(db, ownerId, negocio, valor) {
+  const enlace = revisarEnlace(valor);
+  await db.batch([
+    db.prepare("UPDATE negocio SET enlace_pago = ?1 WHERE owner_id = ?2 AND enlace_pago != ?1").bind(enlace, ownerId),
+    anotar(db, ownerId, { quien: "persona", accion: "marca_enlace", ejemplo: negocio.es_ejemplo }),
+  ]);
+  return enlace;
+}
+
+// PayPal.Me takes the amount at the end of the link. With the others the customer types it.
+export function enlaceParaPagar({ enlace_pago: enlace }, centavos) {
+  if (!enlace) return "";
+  const { hostname, pathname } = new URL(enlace);
+  const paypal = (/^(www\.)?paypal\.me$/i.test(hostname) && /^\/[^/]+\/?$/.test(pathname)) || (/^(www\.)?paypal\.com$/i.test(hostname) && /^\/paypalme\/[^/]+\/?$/i.test(pathname));
+  return paypal ? `${enlace.split(/[?#]/)[0].replace(/\/$/, "")}/${(centavos / 100).toFixed(2)}USD` : enlace;
+}
+
+// The assistants write to customers, and a link in a message can take someone's money somewhere else. So the only
+// address they can use is the owner's own, or one that is already in the name or the ways to pay.
+const DIRECCION = /(?:https?:\/\/|www\.)\S+|(?:[a-z\d-]+\.)+[a-z]{2,}\/\S*|(?:[a-z\d-]+\.)+(?:com|net|org|me|link|app|io|co|us|info|biz|site|online|shop|store|page|ly|xyz|mx)(?![\w@-]|\.\w)/gi;
+export function enlacesAjenos(texto, { enlace_pago: enlace, nombre, formas_pago: formas }) {
+  const limpio = (x) => x.toLowerCase().replace(/^https?:\/\//, "").replace(/[.,;:!?)\]"'»”]+$/, "").replace(/\/$/, "");
+  const suyo = limpio(enlace);
+  const propios = `${nombre} ${formas}`.toLowerCase();
+  // An email address is not a link.
+  return (String(texto ?? "").replace(/[^\s@]+@[^\s@]+/g, " ").match(DIRECCION) ?? [])
+    .map(limpio)
+    .filter((x) => !(suyo && (x === suyo || (x.startsWith(`${suyo}/`) && /^\d+(\.\d\d)?(usd)?$/.test(x.slice(suyo.length + 1))))) && !propios.includes(x));
+}
+
 // Creates or updates the profile. "alValidar" runs once the answers are known to be good: it is where the
 // example business gets removed, so a typing mistake never leaves the person without either one.
 export async function guardarNegocio(db, ownerId, datos, alValidar = () => null) {

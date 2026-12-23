@@ -26,9 +26,10 @@ function decision(d, idioma, ruta) {
   const { f } = d;
   const area = AREA_DE[d.tipo];
   const quien = (d.p ?? d.r ?? f).creado_por;
-  const enlace = `/factura/${f.factura_id}`;
-  const total = d.tipo === "pago" ? d.p.importe_centavos : d.tipo === "factura" ? f.total_centavos : f.saldo;
+  const enlace = d.tipo === "estimado" ? `/estimado/${f.estimado_id}` : `/factura/${f.factura_id}`;
+  const total = d.tipo === "pago" ? d.p.importe_centavos : d.tipo === "recordatorio" ? f.saldo : f.total_centavos;
   const botones = {
+    estimado: () => h`${forma("/estimado/aprobar", { estimado: f.estimado_id, version: f.version }, h`<button>${t.aprobar}</button>`)}<a class="boton claro" href="${enlace}">${t.revisar}</a>${forma("/estimado/descartar", { estimado: f.estimado_id, version: f.version, ruta }, h`<button class="texto">${t.rechazar}</button>`)}`,
     factura: () => h`${forma("/factura/aprobar", { factura: f.factura_id, version: f.version, ruta }, h`<button>${t.aprobar}</button>`)}<a class="boton claro" href="${enlace}">${t.revisar}</a>${forma("/factura/descartar", { factura: f.factura_id, version: f.version, ruta }, h`<button class="texto">${t.rechazar}</button>`)}`,
     recordatorio: () => h`${forma("/recordatorio/aprobar", { recordatorio: d.r.recordatorio_id, version: d.r.version, texto: d.r.texto }, h`<button>${t.aprobar}</button>`)}<a class="boton claro" href="${enlace}#recordatorio">${t.editar}</a>${forma("/recordatorio/rechazar", { recordatorio: d.r.recordatorio_id, ruta }, h`<button class="texto">${t.rechazar}</button>`)}`,
     pago: () => h`${forma("/pago/confirmar", { pago: d.p.pago_id, ruta }, h`<button>${t.confirmar}</button>`)}<a class="boton claro" href="${enlace}">${t.revisar}</a>${forma("/pago/quitar", { pago: d.p.pago_id, ruta }, h`<button class="texto">${t.rechazar}</button>`)}`,
@@ -45,7 +46,7 @@ export const rotulo = (area, texto) => h`<h2 class="rotulo de-${area}"><span cla
 // One answered, waiting or failed task, the same in the office and in the list of tasks.
 export function tarea(x, idioma, { ruta }) {
   const t = TEXTOS[idioma];
-  const enlaces = x.guardados.map((g) => h`<a class="boton claro" href="/factura/${g.factura_id}${g.que === "guardar_recordatorio" ? "#recordatorio" : ""}">${t.guardo[g.que] ?? t.ver}: ${t.ver.toLowerCase()}</a>`);
+  const enlaces = x.guardados.map((g) => h`<a class="boton claro" href="${g.estimado_id ? `/estimado/${g.estimado_id}` : `/factura/${g.factura_id}`}${g.que === "guardar_recordatorio" ? "#recordatorio" : ""}">${t.guardo[g.que] ?? t.ver}: ${t.ver.toLowerCase()}</a>`);
   const repetir = (texto, campos = {}) => forma("/tarea/repetir", { tarea: x.tarea_id, ruta, ...campos }, h`<button>${texto}</button>`);
   return h`<li class="tarea"><p class="pide">${x.texto}</p><div class="dice de-${x.area}">
 ${x.estado === "espera" && h`<p>${t.enEspera}</p><p class="frase"><code>${t.fraseChat}</code><button class="claro" type="button" data-copiar="${t.fraseChat}" data-listo="${t.copiado}">${t.copiar}</button></p><p><a href="/clave">${t.conectar}</a></p>`}

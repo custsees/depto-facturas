@@ -34,8 +34,14 @@ test("the tables only grow: nothing is deleted, renamed or rewritten", () => {
   for (const archivo of TABLAS_SQL) assert.doesNotMatch(readFileSync(`drizzle/${archivo}.sql`, "utf8"), /^\s*(DROP|DELETE|UPDATE|REPLACE|TRUNCATE)\b|\b(DROP|RENAME)\b/im, archivo);
 });
 
+// The same rows with only the columns they had, because a new version can add some.
+const comoAntes = (filas, antes) => filas.map((fila, i) => Object.fromEntries(Object.keys(antes[i] ?? fila).map((c) => [c, fila[c]])));
+
 // Which tables each published version had. A new release adds its line and its copy in test/versiones/.
-const PUBLICADAS = { "0.1.0": ["0000_inicio"], "0.2.0": ["0000_inicio", "0001_tareas"], "0.3.0": ["0000_inicio", "0001_tareas", "0002_actualizaciones", "0003_preferencias"] };
+const PUBLICADAS = {
+  "0.1.0": ["0000_inicio"], "0.2.0": ["0000_inicio", "0001_tareas"], "0.3.0": ["0000_inicio", "0001_tareas", "0002_actualizaciones", "0003_preferencias"],
+  "0.7.0": ["0000_inicio", "0001_tareas", "0002_actualizaciones", "0003_preferencias", "0004_avisos_chat"],
+};
 for (const [version, tablas] of Object.entries(PUBLICADAS)) {
   test(`an office on ${version} updates with every record in place`, async () => {
     const copia = leerJson(`test/versiones/${version}.json`);
@@ -53,14 +59,14 @@ for (const [version, tablas] of Object.entries(PUBLICADAS)) {
     const foto = () => Object.keys(copia.tablas).map((tabla) => db.sqlite.prepare(`SELECT * FROM ${tabla}`).all());
     const antes = foto();
     crearTablas(db.sqlite, TABLAS_SQL.filter((x) => !tablas.includes(x)));
-    assert.deepEqual(foto(), antes);
+    assert.deepEqual(foto().map((filas, i) => comoAntes(filas, antes[i])), antes.map((filas) => filas.map((fila) => ({ ...fila }))));
 
     s = crearSitio(db);
     for (const ruta of ["/", "/tareas", "/facturas?ver=todas", "/factura/1", "/factura/1/imprimir", "/factura/2/editar", "/flujo", "/negocio", "/actualizar"]) {
       assert.equal((await s.ver(ruta)).status, 200, ruta);
     }
     const { tablas: ahora } = JSON.parse((await s.ver("/copia")).texto);
-    for (const [tabla, filas] of Object.entries(copia.tablas)) assert.deepEqual(ahora[tabla], filas, tabla);
+    for (const [tabla, filas] of Object.entries(copia.tablas)) assert.deepEqual(comoAntes(ahora[tabla], filas), filas, tabla);
 
     // The copy the owner downloaded before updating also opens in the new version.
     const d = new FormData();

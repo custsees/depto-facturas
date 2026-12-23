@@ -1,5 +1,37 @@
 [
   {
+    "version": "0.8.0",
+    "fecha": "2026-12-23",
+    "tipo": "novedad",
+    "datos": "agrega",
+    "es": {
+      "titulo": "Estimados, depósitos y un botón para que te paguen",
+      "cambios": [
+        "Haz un estimado, envíalo por WhatsApp o correo y anota la respuesta de tu cliente.",
+        "Cuando te dice que sí, el estimado se convierte en factura con un toque.",
+        "Pide un depósito para empezar: un monto, o una parte del total. La factura te dice cuánto falta.",
+        "Pon tu enlace de PayPal, Stripe o Square y tus facturas llevan un botón para pagar. El dinero llega a tu cuenta, sin pasar por esta oficina.",
+        "Agrega tu logo a tus estimados y facturas.",
+        "Tu equipo y ChatGPT también preparan estimados. Tú los apruebas."
+      ],
+      "antes": "Solo había facturas.",
+      "despues": "Un estimado con su mensaje listo y la respuesta de tu cliente."
+    },
+    "en": {
+      "titulo": "Estimates, deposits and a button to get paid",
+      "cambios": [
+        "Make an estimate, send it by WhatsApp or email, and note your customer's answer.",
+        "When they say yes, one tap turns the estimate into an invoice.",
+        "Ask for a deposit to start: an amount, or a part of the total. The invoice tells you how much is missing.",
+        "Add your PayPal, Stripe or Square link and your invoices get a button to pay. The money goes to your account and never passes through this office.",
+        "Add your logo to your estimates and invoices.",
+        "Your team and ChatGPT prepare estimates too. You approve them."
+      ],
+      "antes": "There were only invoices.",
+      "despues": "An estimate with its message ready and your customer's answer."
+    }
+  },
+  {
     "version": "0.7.0",
     "fecha": "2026-12-23",
     "tipo": "novedad",

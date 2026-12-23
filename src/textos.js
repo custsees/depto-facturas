@@ -1,4 +1,5 @@
 // Every word a person reads, in Spanish and English.
+import { enlaceParaPagar } from "./datos/negocio.js";
 import { dinero } from "./dinero.js";
 
 export const fecha = (valor, idioma) =>
@@ -17,6 +18,47 @@ export function haceCuanto(cuando, idioma) {
   return new Intl.RelativeTimeFormat(idioma, { numeric: "auto" }).format(-Math.floor(segundos / cabe), unidad);
 }
 
+// How to pay, for the messages the customer receives.
+function pagarCon(negocio, centavos, lengua) {
+  const enlace = enlaceParaPagar(negocio, centavos);
+  const en = lengua === "en";
+  return [
+    ...(enlace ? [en ? `Pay online here: ${enlace}` : `Pague en línea aquí: ${enlace}`] : []),
+    ...(negocio.formas_pago ? [en ? `You can ${enlace ? "also " : ""}pay by: ${negocio.formas_pago}.` : `${enlace ? "También puede" : "Puede"} pagar con: ${negocio.formas_pago}.`] : []),
+  ];
+}
+
+// The message that goes with an estimate or an invoice, in the customer's language. The person sends it.
+export function mensajeEstimado(e, negocio) {
+  const en = e.cliente_idioma === "en";
+  const lengua = en ? "en" : "es";
+  const [total, deposito, dia] = [dinero(e.total_centavos, lengua), dinero(e.deposito_centavos, lengua), fecha(e.vence, lengua)];
+  return [
+    en ? `Hello, ${e.cliente}:` : `Hola, ${e.cliente}:`,
+    en ? `Here is estimate ${e.codigo} for ${total}. The price is good until ${dia}.` : `Le comparto el estimado ${e.codigo} por ${total}. El precio vale hasta el ${dia}.`,
+    en ? "If you agree, please reply to this message." : "Si está de acuerdo, responda a este mensaje.",
+    ...(e.deposito_centavos ? [en ? `To start, we ask for a deposit of ${deposito}.` : `Para empezar pedimos un depósito de ${deposito}.`, ...pagarCon(negocio, e.deposito_centavos, lengua)] : []),
+    negocio.nombre,
+  ].join("\n\n");
+}
+
+export function mensajeFactura(f, negocio) {
+  const en = f.cliente_idioma === "en";
+  const lengua = en ? "en" : "es";
+  const monto = (v) => dinero(v, lengua);
+  const dia = fecha(f.vence, lengua);
+  return [
+    en ? `Hello, ${f.cliente}:` : `Hola, ${f.cliente}:`,
+    en ? `Here is invoice ${f.codigo} for ${monto(f.total_centavos)}, due on ${dia}.` : `Le comparto la factura ${f.codigo} por ${monto(f.total_centavos)}. La fecha para pagar es el ${dia}.`,
+    ...(f.falta_deposito
+      ? [en ? `To start, the deposit still to be paid is ${monto(f.falta_deposito)}.` : `Para empezar, falta el depósito de ${monto(f.falta_deposito)}.`]
+      : f.pagado > 0 ? [en ? `The remaining balance is ${monto(f.saldo)}.` : `El saldo que falta es de ${monto(f.saldo)}.`] : []),
+    ...pagarCon(negocio, f.falta_deposito || f.saldo, lengua),
+    en ? "Thank you." : "Muchas gracias.",
+    negocio.nombre,
+  ].join("\n\n");
+}
+
 // The ready-made reminder, in the customer's language. It works without the assistant.
 export function recordatorio(f, negocio, hoy) {
   const en = f.cliente_idioma === "en";
@@ -30,7 +72,7 @@ export function recordatorio(f, negocio, hoy) {
       f.vence < hoy
         ? `This is a friendly reminder that invoice ${f.codigo} was due on ${dia}. The ${parcial ? "remaining " : ""}balance is ${monto}.`
         : `This is a friendly reminder that invoice ${f.codigo}, with a ${parcial ? "remaining " : ""}balance of ${monto}, is due on ${dia}.`,
-      ...(negocio.formas_pago ? [`You can pay by: ${negocio.formas_pago}.`] : []),
+      ...pagarCon(negocio, f.saldo, lengua),
       "If you already sent the payment, thank you, and please ignore this message.",
       negocio.nombre,
     ].join("\n\n");
@@ -40,7 +82,7 @@ export function recordatorio(f, negocio, hoy) {
     f.vence < hoy
       ? `Le recordamos que la factura ${f.codigo} venció el ${dia}. El saldo ${parcial ? "que falta " : ""}es de ${monto}.`
       : `Le recordamos que la factura ${f.codigo}, con un saldo ${parcial ? "restante " : ""}de ${monto}, vence el ${dia}.`,
-    ...(negocio.formas_pago ? [`Puede pagar con: ${negocio.formas_pago}.`] : []),
+    ...pagarCon(negocio, f.saldo, lengua),
     "Si ya hizo el pago, muchas gracias y no tome en cuenta este mensaje.",
     negocio.nombre,
   ].join("\n\n");
@@ -67,6 +109,12 @@ export const AVISOS = {
     telefono_invalido: "Revisa el teléfono, por ejemplo 555 010 0000.",
     correo_invalido: "Revisa el correo electrónico.",
     factura_no_existe: "No encontramos esa factura.",
+    estimado_no_existe: "No encontramos ese estimado.",
+    estimado_cerrado: "Ese estimado ya no se puede cambiar.",
+    deposito_invalido: "El depósito es un monto, como 300, o una parte del total, como 50%. No puede pasar del total.",
+    enlace_invalido: "Ese enlace no sirve. Cópialo completo, por ejemplo https://paypal.me/tunegocio",
+    enlace_ajeno: "El mensaje tiene un enlace que no es el enlace de pago de este negocio. Quítalo e intenta otra vez.",
+    logo_invalido: "Ese logo no sirve. Usa una imagen PNG, JPG o WebP de menos de 300 KB.",
     ya_aprobada: "Esa factura ya está aprobada y no se puede cambiar.",
     cambio_mientras: "Esto cambió mientras lo veías. No se guardó nada: revisa lo que aparece ahora.",
     no_se_anula: "Solo se anula una factura aprobada y sin pagos. Anula primero sus pagos.",
@@ -119,6 +167,12 @@ export const AVISOS = {
     telefono_invalido: "Check the phone number, for example 555 010 0000.",
     correo_invalido: "Check the email address.",
     factura_no_existe: "We couldn't find that invoice.",
+    estimado_no_existe: "We couldn't find that estimate.",
+    estimado_cerrado: "That estimate can't be changed anymore.",
+    deposito_invalido: "The deposit is an amount, such as 300, or a part of the total, such as 50%. It can't be more than the total.",
+    enlace_invalido: "That link doesn't work. Copy all of it, for example https://paypal.me/yourbusiness",
+    enlace_ajeno: "The message has a link that isn't this business's payment link. Remove it and try again.",
+    logo_invalido: "That logo doesn't work. Use a PNG, JPG or WebP picture under 300 KB.",
     ya_aprobada: "That invoice is already approved and can't be changed.",
     cambio_mientras: "This changed while you were looking at it. Nothing was saved: check what it shows now.",
     no_se_anula: "Only an approved invoice without payments can be voided. Void its payments first.",
@@ -161,6 +215,17 @@ export const HECHO = {
     borrador: "Borrador guardado. Revísalo y apruébalo cuando esté bien.",
     aprobada: "Factura aprobada. Ya tiene número y no se puede cambiar.",
     descartada: "Borrador descartado.",
+    estimado_borrador: "Estimado guardado. Revísalo y apruébalo cuando esté bien.",
+    estimado_aprobado: "Estimado aprobado. Ahora envíalo a tu cliente desde aquí.",
+    estimado_descartado: "Estimado descartado.",
+    estimado_aceptado: "Anotado: tu cliente aceptó. Haz la factura cuando quieras.",
+    estimado_rechazado: "Anotado: tu cliente dijo que no.",
+    estimado_facturado: "La factura está lista, con los datos del estimado. Envíala desde aquí.",
+    estimado_cambiar: "Copiamos el estimado a un borrador de factura. Cambia lo que necesites y apruébalo.",
+    enlace: "Tu enlace de pago quedó guardado. Ya sale en tus facturas.",
+    enlace_quitado: "Tus facturas ya no llevan enlace de pago.",
+    logo: "Tu logo quedó guardado. Ya sale en tus facturas y estimados.",
+    logo_quitado: "Tu logo se quitó.",
     anulada: "Factura anulada. Su número queda en el historial.",
     pago: "Pago registrado.",
     pago_quitado: "El pago ya no cuenta. Queda en el historial.",
@@ -184,6 +249,17 @@ export const HECHO = {
     borrador: "Draft saved. Review it and approve it when it's right.",
     aprobada: "Invoice approved. It now has a number and can't be changed.",
     descartada: "Draft discarded.",
+    estimado_borrador: "Estimate saved. Review it and approve it when it's right.",
+    estimado_aprobado: "Estimate approved. Now send it to your customer from here.",
+    estimado_descartado: "Estimate discarded.",
+    estimado_aceptado: "Noted: your customer accepted. Make the invoice whenever you want.",
+    estimado_rechazado: "Noted: your customer said no.",
+    estimado_facturado: "The invoice is ready, with the details from the estimate. Send it from here.",
+    estimado_cambiar: "We copied the estimate to a draft invoice. Change what you need and approve it.",
+    enlace: "Your payment link is saved. It's now on your invoices.",
+    enlace_quitado: "Your invoices no longer have a payment link.",
+    logo: "Your logo is saved. It's now on your invoices and estimates.",
+    logo_quitado: "Your logo was removed.",
     anulada: "Invoice voided. Its number stays in the history.",
     pago: "Payment recorded.",
     pago_quitado: "The payment no longer counts. It stays in the history.",
@@ -231,7 +307,7 @@ export const TEXTOS = {
     terminar: "Abrir mi oficina",
     restaurarInicio: "Ya tengo una copia guardada",
     campos: {
-      nombre: ["¿Cómo se llama tu negocio?", "Aparece en tus facturas y recordatorios."],
+      nombre: ["¿Cómo se llama tu negocio?", "Aparece en tus estimados, facturas y recordatorios."],
       zona: ["¿En qué zona horaria trabajas?", "Sirve para saber qué factura venció hoy."],
       dias_pago: ["¿Cuántos días das para pagar?", "Si no estás seguro, 15 días es un buen comienzo."],
       formas_pago: ["¿Cómo te pueden pagar?", "Escribe solo el método, por ejemplo Zelle o cheque. No pongas números de tarjeta."],
@@ -243,7 +319,7 @@ export const TEXTOS = {
     zonas: ["Este (Nueva York, Miami)", "Centro (Chicago, Houston)", "Montaña (Denver)", "Arizona (Phoenix)", "Pacífico (Los Ángeles)", "Alaska", "Hawái", "Puerto Rico"],
     permisos: {
       lectura: ["Solo lectura", "Lee tus facturas y te contesta preguntas."],
-      borradores: ["Borradores", "También prepara facturas y recordatorios para que los revises."],
+      borradores: ["Borradores", "También prepara estimados, facturas y recordatorios para que los revises."],
       aprobacion: ["Con tu aprobación", "Además propone anotar pagos. Cuentan solo cuando tú los confirmas."],
     },
     // Decisions
@@ -259,12 +335,15 @@ export const TEXTOS = {
       cuentas: (n, nombre, monto, atrasada) => (n === 1 ? `Paga ${nombre}, ${monto}: ${atrasada ? "está atrasada" : "vence en menos de 3 días"}.` : `Paga ${n} cuentas en menos de 3 días: ${monto}.${atrasada ? " Hay atrasadas." : ""}`),
       cobros: (n, monto) => `${n} ${n === 1 ? "factura vencida todavía no tiene" : "facturas vencidas todavía no tienen"} recordatorio: ${monto}.`,
       facturas: (n, monto) => `${n} ${n === 1 ? "factura vence" : "facturas vencen"} hoy: ${monto}.`,
+      aceptados: (n, monto) => `${n} ${n === 1 ? "estimado aceptado espera" : "estimados aceptados esperan"} su factura: ${monto}.`,
+      sinRespuesta: (n, monto) => `${n} ${n === 1 ? "estimado sigue" : "estimados siguen"} sin respuesta: ${monto}. Pregúntale a tu cliente.`,
+      pagos: (n, monto) => `${n === 1 ? "Falta un depósito" : `Faltan ${n} depósitos`}: ${monto}.`,
       flujo: (monto, dia) => `Te faltarían ${monto} el ${dia}.`,
       esperan: (n) => `${n} ${n === 1 ? "cosa espera" : "cosas esperan"} tu decisión.`,
     },
     equipo: "Qué hace cada quien",
     contesto: (texto) => `Contestó: ${texto}`,
-    decisionTipos: { factura: "Factura por aprobar", recordatorio: "Recordatorio por aprobar", pago: "Pago por confirmar" },
+    decisionTipos: { factura: "Factura por aprobar", estimado: "Estimado por aprobar", recordatorio: "Recordatorio por aprobar", pago: "Pago por confirmar" },
     revisar: "Revisar",
     aprobar: "Aprobar",
     editar: "Editar",
@@ -279,7 +358,7 @@ export const TEXTOS = {
     estados: { espera: "Te espera", atencion: "Atención", trabajo: "Trabajó hace poco", libre: "Al día" },
     paraTi: (n) => `${n} para ti`,
     areas: {
-      facturas: { nombre: "Facturas", quien: "Lucía", hace: "Prepara facturas para que las apruebes y lleva la numeración." },
+      facturas: { nombre: "Facturas", quien: "Lucía", hace: "Prepara estimados y facturas para que las apruebes y lleva la numeración." },
       cobros: { nombre: "Cobros", quien: "Mateo", hace: "Sabe quién te debe y prepara recordatorios amables. Los envías tú." },
       pagos: { nombre: "Pagos", quien: "Inés", hace: "Lleva los pagos que recibes, completos o en partes." },
       cuentas: { nombre: "Cuentas", quien: "Tomás", hace: "Te dice qué tienes que pagar y cuándo." },
@@ -294,12 +373,12 @@ export const TEXTOS = {
       flujo: (falta, monto, dia) => (falta ? `Faltarían ${monto}` : `Mínimo ${monto}, ${dia}`),
     },
     datosArea: {
-      borradores: "Borradores", porCobrar: "Por cobrar", vencido: "Vencido", recibido: "Recibido este mes", porConfirmar: "Por confirmar",
+      borradores: "Borradores", porCobrar: "Por cobrar", estimados: "Estimados sin respuesta", vencido: "Vencido", recibido: "Recibido este mes", porConfirmar: "Por confirmar",
       semana: "A pagar en 7 días", mes: "A pagar en 30 días", hoy: "Hoy tienes", bajo: "Punto más bajo",
     },
     acciones: { pago: "Anotar un pago", recordar: "Recordar un cobro" },
     accionesArea: {
-      facturas: [["Hacer una factura", "/facturas/nueva"], ["Ver facturas", "/facturas"]],
+      facturas: [["Hacer una factura", "/facturas/nueva"], ["Hacer un estimado", "/estimados/nuevo"], ["Ver facturas", "/facturas"], ["Ver estimados", "/estimados"]],
       cobros: [["Recordar un cobro", "/facturas?para=recordatorio"], ["Ver vencidas", "/facturas?ver=vencidas"]],
       pagos: [["Anotar un pago", "/facturas?para=pago"], ["Ver pagadas", "/facturas?ver=pagadas"]],
       cuentas: [["Agregar o pagar una cuenta", "/flujo#cuentas"]],
@@ -322,7 +401,7 @@ export const TEXTOS = {
     quitarTarea: "Quitar",
     estadosTarea: { trabajando: "Trabajando", espera: "En espera", lista: "Lista", fallo: "No se pudo" },
     vias: { sitio: "Calculado por tu sitio", openai: "Contestado con OpenAI", chatgpt: "Contestado en ChatGPT" },
-    guardo: { guardar_recordatorio: "Recordatorio", guardar_borrador_factura: "Borrador", proponer_pago: "Pago propuesto" },
+    guardo: { guardar_recordatorio: "Recordatorio", guardar_borrador_factura: "Borrador", guardar_borrador_estimado: "Estimado", proponer_pago: "Pago propuesto" },
     sinPermiso: (tiene, necesita) => `No se guardó. El equipo está en "${tiene}" y esto necesita "${necesita}". Solo la persona puede cambiarlo, en la página, en "Mi negocio".`,
     permitir: (nivel) => `Permitir "${nivel}" y repetir`,
     otraVez: "Intentar otra vez",
@@ -372,6 +451,13 @@ export const TEXTOS = {
       entro: { pide: "¿Cuánto entró este mes?", dice: (m) => `Este mes recibiste ${dinero(m.recibido, "es")} en pagos confirmados.` },
       mes: { pide: "¿Cómo va el mes?", dice: (m) => `Este mes facturaste ${dinero(m.facturado, "es")}, recibiste ${dinero(m.recibido, "es")} y pagaste ${dinero(m.pagado, "es")} en cuentas.` },
       borradores: { pide: "¿Qué borradores tengo?", dice: (f) => (f.length ? `Por aprobar:\n${lista(f.map((x) => `${x.codigo}, ${x.cliente}: ${dinero(x.total_centavos, "es")}`))}` : "No tienes borradores por aprobar.") },
+      estimados: {
+        pide: "¿Qué estimados esperan respuesta?",
+        dice: (esperan, aceptados) => [
+          esperan.length ? `Esperan respuesta:\n${lista(esperan.map((x) => `${x.codigo}, ${x.cliente}: ${dinero(x.total_centavos, "es")}, ${x.situacion === "vencido" ? "el precio venció" : "el precio vale hasta"} el ${fechaCorta(x.vence, "es")}`))}` : "Ningún estimado espera respuesta.",
+          ...(aceptados.length ? [`Aceptados, falta hacer la factura:\n${lista(aceptados.map((x) => `${x.codigo}, ${x.cliente}: ${dinero(x.total_centavos, "es")}`))}`] : []),
+        ].join("\n"),
+      },
     },
     // Connection with OpenAI
     equipoIA: "Tu equipo con inteligencia artificial",
@@ -434,7 +520,7 @@ export const TEXTOS = {
       contesto: "Así contestó tu equipo",
       ahora: "Qué hacer ahora",
       despues: [
-        ["Decide qué puede preparar tu equipo", "Al principio solo lee. Con Borradores también prepara facturas y recordatorios. Tú apruebas cada uno."],
+        ["Decide qué puede preparar tu equipo", "Al principio solo lee. Con Borradores también prepara estimados, facturas y recordatorios. Tú apruebas cada uno."],
         ["Pídele algo", "Toca una idea o escribe la tuya en la oficina."],
         ["Revisa lo que preparó", "Aparece en Necesita tu decisión. Nada se envía ni se aprueba solo."],
         ["Cuida tu gasto", "Tu sitio se detiene en 60 preguntas al día, y OpenAI en el límite que pusiste. Aquí ves cuánto llevas."],
@@ -517,6 +603,54 @@ export const TEXTOS = {
       `Escribe un recordatorio de cobro amable, de menos de 900 caracteres, en ${f.cliente_idioma === "en" ? "inglés" : "español"}. Cliente: ${f.cliente}. Factura: ${f.codigo}. Falta por pagar: ${monto}. Fecha para pagar: ${f.vence}. No inventes datos ni amenaces.`,
     anular: "Anular factura",
     anularNota: "Úsalo solo si la factura fue un error. Su número queda en el historial.",
+    deposito: "Depósito (opcional)",
+    depositoAyuda: "Para empezar el trabajo. Escribe un monto, o una parte del total, como 50%.",
+    depositoCuanto: "¿Cuánto puedo pedir?",
+    depositoRegla: "Algunos estados ponen un límite en trabajos de casa. En California es 10% del precio o $1,000, lo que sea menos. Pregunta por la regla de tu estado. Esto no es consejo legal.",
+    depositoCorto: "Depósito",
+    faltaDeposito: (monto) => `Falta el depósito: ${monto}`,
+    enviarFactura: "Enviar la factura",
+    enviarTexto: "El mensaje ya está escrito, en el idioma de tu cliente. Lo envías tú.",
+    enviarPdf: "Para mandar también el papel, guárdalo en PDF y agrégalo al mensaje.",
+    vieneDe: "Viene del estimado",
+    pagarEnLinea: "Pagar en línea",
+    // Estimates
+    estimado: {
+      uno: "Estimado", titulo: "Estimados", nuevo: "Hacer un estimado", cambiar: "Cambiar el estimado",
+      vacio: "No hay estimados aquí. Haz uno para decirle a tu cliente cuánto cuesta, antes de facturar.",
+      filtros: { abiertos: "Abiertos", esperan: "Esperan respuesta", aceptados: "Aceptados", todos: "Todos" },
+      situaciones: { borrador: "Borrador", aprobado: "Espera respuesta", vencido: "Precio vencido", aceptado: "Aceptado", rechazado: "Dijo que no", descartado: "Descartado", facturado: "Con factura" },
+      emision: "Fecha del estimado", vence: "El precio vale hasta", hasta: "El precio vale hasta el", vencio: "El precio valía hasta el",
+      aprobar: "Aprobar estimado", aprobarNota: "Al aprobarlo recibe su número y lo puedes enviar. Nada se envía solo.",
+      enviar: "Enviar el estimado",
+      respuesta: "¿Qué dijo tu cliente?",
+      respuestaTexto: "Tu cliente te contesta por mensaje. Anota aquí su respuesta.",
+      si: "Dijo que sí, hacer la factura", siLuego: "Dijo que sí, factura después", no: "Dijo que no",
+      siNota: (dias) => `La factura sale con los mismos trabajos y precios, aprobada, con fecha de hoy y ${dias} ${dias === 1 ? "día" : "días"} para pagar.`,
+      aceptado: "Tu cliente aceptó", facturar: "Hacer la factura", cambiarAntes: "Cambiar algo antes",
+      rechazado: "Tu cliente dijo que no", rechazadoTexto: "Puedes cambiar el precio o el trabajo y enviarlo otra vez. Conserva su número.",
+      facturado: "Ya tiene factura", verFactura: (codigo) => `Ver la factura ${codigo}`,
+      otraFactura: "Su factura se quitó. Puedes hacer otra.",
+      cambios: "¿Pidió cambios?", cambiosTexto: "Al cambiarlo vuelve a ser borrador, con el mismo número, hasta que lo apruebes otra vez.",
+      firma: "Acepto este estimado", firmaFecha: "Fecha", para: "Preparado para",
+    },
+    marca: {
+      titulo: "Cómo te ven tus clientes",
+      texto: "Tu logo y tu enlace de pago salen en tus estimados y facturas.",
+      logo: "Tu logo", logoAyuda: "Una imagen de tu teléfono o computadora. La hacemos pequeña por ti.",
+      guardarLogo: "Guardar logo", quitarLogo: "Quitar logo", logoActual: "Tu logo de ahora",
+      enlace: "Tu enlace de pago", enlaceAyuda: "Es el enlace de tu propia cuenta. El dinero llega a ti, nunca pasa por esta oficina.",
+      guardarEnlace: "Guardar enlace", probarEnlace: "Abrir mi enlace para revisarlo",
+      como: "¿Cómo consigo mi enlace?",
+      pasos: [
+        ["PayPal", "Crea tu PayPal.Me en paypal.com/paypalme. El monto se pone solo en cada factura."],
+        ["Stripe", "En Payment Links crea un enlace y elige que el cliente decida cuánto paga."],
+        ["Square", "En Payment Links crea un enlace para cobrar un pago, y pruébalo tú antes de guardarlo."],
+      ],
+      costo: "Cada compañía cobra su comisión. Con Stripe y Square tu cliente revisa el monto antes de pagar.",
+      seguro: "Solo tú puedes cambiar este enlace, y solo en esta página. Tu equipo y ChatGPT no pueden.",
+      pago: "Cuando te paguen, anótalo en la factura. Esta oficina no ve tu cuenta.",
+    },
     // Print
     factura: "Factura",
     para: "Para",
@@ -618,6 +752,7 @@ export const TEXTOS = {
       ejemplo: "Respuesta de ejemplo. Haz la misma pregunta en tu oficina para ver la de hoy.",
       tipos: {
         respuesta: ["respuesta", "respuestas"], factura_creada: ["borrador", "borradores"], factura_editada: ["cambio a un borrador", "cambios a borradores"],
+        estimado_creado: ["estimado", "estimados"], estimado_editado: ["cambio a un estimado", "cambios a estimados"],
         recordatorio_guardado: ["recordatorio", "recordatorios"], pago_propuesto: ["pago propuesto", "pagos propuestos"], otro: ["cosa más", "cosas más"],
       },
       // What an agent did, what you did, once and several times.
@@ -625,6 +760,11 @@ export const TEXTOS = {
         respuesta: ["contestó", "contestaste", "una pregunta", "# preguntas"],
         factura_creada: ["preparó", "preparaste", "un borrador", "# borradores"], factura_editada: ["cambió", "cambiaste", "un borrador", "borradores # veces"],
         factura_aprobada: ["aprobó", "aprobaste", "una factura", "# facturas"], factura_descartada: ["descartó", "descartaste", "un borrador", "# borradores"],
+        estimado_creado: ["preparó", "preparaste", "un estimado", "# estimados"], estimado_editado: ["cambió", "cambiaste", "un estimado", "estimados # veces"],
+        estimado_aprobado: ["aprobó", "aprobaste", "un estimado", "# estimados"], estimado_descartado: ["descartó", "descartaste", "un estimado", "# estimados"],
+        estimado_aceptado: ["anotó", "anotaste", "un estimado como aceptado", "# estimados como aceptados"], estimado_rechazado: ["anotó", "anotaste", "un estimado como no aceptado", "# estimados como no aceptados"],
+        estimado_facturado: ["convirtió", "convertiste", "un estimado en factura", "# estimados en facturas"],
+        marca_logo: ["cambió", "cambiaste", "el logo", "el logo # veces"], marca_enlace: ["cambió", "cambiaste", "el enlace de pago", "el enlace de pago # veces"],
         factura_anulada: ["anuló", "anulaste", "una factura", "# facturas"], pago_registrado: ["registró", "registraste", "un pago", "# pagos"],
         pago_propuesto: ["propuso", "propusiste", "un pago", "# pagos"], pago_rechazado: ["rechazó", "rechazaste", "un pago", "# pagos"],
         pago_anulado: ["anuló", "anulaste", "un pago", "# pagos"], recordatorio_guardado: ["preparó", "preparaste", "un recordatorio", "# recordatorios"],
@@ -643,6 +783,9 @@ export const TEXTOS = {
       recordatorio_rechazado: "Recordatorio rechazado", recordatorio_enviado: "Recordatorio marcado como enviado",
       cuenta_agregada: "Cuenta agregada", cuenta_pagada: "Cuenta pagada", cuenta_quitada: "Cuenta quitada",
       saldo: "Dinero de hoy actualizado", negocio: "Datos del negocio guardados", permiso: "Permiso del equipo cambiado",
+      estimado_creado: "Estimado preparado", estimado_editado: "Estimado cambiado", estimado_aprobado: "Estimado aprobado", estimado_descartado: "Estimado descartado",
+      estimado_aceptado: "Estimado aceptado por el cliente", estimado_rechazado: "Estimado no aceptado", estimado_facturado: "Estimado convertido en factura",
+      marca_logo: "Logo cambiado", marca_enlace: "Enlace de pago cambiado",
     },
     sinSesion: "Entra con tu cuenta de ChatGPT para ver tu oficina.",
   },
@@ -670,7 +813,7 @@ export const TEXTOS = {
     terminar: "Open my office",
     restaurarInicio: "I already have a saved copy",
     campos: {
-      nombre: ["What is your business called?", "It appears on your invoices and reminders."],
+      nombre: ["What is your business called?", "It appears on your estimates, invoices and reminders."],
       zona: ["What time zone do you work in?", "It tells us which invoices are due today."],
       dias_pago: ["How many days do customers have to pay?", "If you're not sure, 15 days is a good start."],
       formas_pago: ["How can customers pay you?", "Enter only the method, such as Zelle or check. Don't enter card numbers."],
@@ -682,7 +825,7 @@ export const TEXTOS = {
     zonas: ["Eastern (New York, Miami)", "Central (Chicago, Houston)", "Mountain (Denver)", "Arizona (Phoenix)", "Pacific (Los Angeles)", "Alaska", "Hawaii", "Puerto Rico"],
     permisos: {
       lectura: ["Read only", "Reads your invoices and answers questions."],
-      borradores: ["Drafts", "Also prepares invoices and reminders for you to review."],
+      borradores: ["Drafts", "Also prepares estimates, invoices and reminders for you to review."],
       aprobacion: ["With your approval", "Also proposes payments to record. They count only when you confirm them."],
     },
     teDeben: "You're owed",
@@ -697,12 +840,15 @@ export const TEXTOS = {
       cuentas: (n, nombre, monto, atrasada) => (n === 1 ? `Pay ${nombre}, ${monto}: it's ${atrasada ? "late" : "due in less than 3 days"}.` : `Pay ${n} bills in less than 3 days: ${monto}.${atrasada ? " Some are late." : ""}`),
       cobros: (n, monto) => `${n} overdue ${n === 1 ? "invoice doesn't" : "invoices don't"} have a reminder yet: ${monto}.`,
       facturas: (n, monto) => `${n} ${n === 1 ? "invoice is" : "invoices are"} due today: ${monto}.`,
+      aceptados: (n, monto) => `${n} accepted ${n === 1 ? "estimate needs its invoice" : "estimates need their invoices"}: ${monto}.`,
+      sinRespuesta: (n, monto) => `${n} ${n === 1 ? "estimate has" : "estimates have"} no answer yet: ${monto}. Ask your customer.`,
+      pagos: (n, monto) => `${n === 1 ? "A deposit is" : `${n} deposits are`} still missing: ${monto}.`,
       flujo: (monto, dia) => `You'd be short by ${monto} on ${dia}.`,
       esperan: (n) => `${n} ${n === 1 ? "thing needs" : "things need"} your decision.`,
     },
     equipo: "What each one is doing",
     contesto: (texto) => `Answered: ${texto}`,
-    decisionTipos: { factura: "Invoice to approve", recordatorio: "Reminder to approve", pago: "Payment to confirm" },
+    decisionTipos: { factura: "Invoice to approve", estimado: "Estimate to approve", recordatorio: "Reminder to approve", pago: "Payment to confirm" },
     revisar: "Review",
     aprobar: "Approve",
     editar: "Edit",
@@ -716,7 +862,7 @@ export const TEXTOS = {
     estados: { espera: "Waiting for you", atencion: "Attention", trabajo: "Worked recently", libre: "Up to date" },
     paraTi: (n) => `${n} for you`,
     areas: {
-      facturas: { nombre: "Invoices", quien: "Lucía", hace: "Prepares invoices for you to approve and keeps the numbering." },
+      facturas: { nombre: "Invoices", quien: "Lucía", hace: "Prepares estimates and invoices for you to approve and keeps the numbering." },
       cobros: { nombre: "Collections", quien: "Mateo", hace: "Knows who owes you and prepares friendly reminders. You send them." },
       pagos: { nombre: "Payments", quien: "Inés", hace: "Keeps track of payments you receive, full or partial." },
       cuentas: { nombre: "Bills", quien: "Tomás", hace: "Tells you what you have to pay and when." },
@@ -731,12 +877,12 @@ export const TEXTOS = {
       flujo: (falta, monto, dia) => (falta ? `Short by ${monto}` : `Lowest ${monto}, ${dia}`),
     },
     datosArea: {
-      borradores: "Drafts", porCobrar: "Unpaid", vencido: "Overdue", recibido: "Received this month", porConfirmar: "To confirm",
+      borradores: "Drafts", porCobrar: "Unpaid", estimados: "Estimates without an answer", vencido: "Overdue", recibido: "Received this month", porConfirmar: "To confirm",
       semana: "To pay in 7 days", mes: "To pay in 30 days", hoy: "You have today", bajo: "Lowest point",
     },
     acciones: { pago: "Record a payment", recordar: "Send a reminder" },
     accionesArea: {
-      facturas: [["Make an invoice", "/facturas/nueva"], ["See invoices", "/facturas"]],
+      facturas: [["Make an invoice", "/facturas/nueva"], ["Make an estimate", "/estimados/nuevo"], ["See invoices", "/facturas"], ["See estimates", "/estimados"]],
       cobros: [["Send a reminder", "/facturas?para=recordatorio"], ["See overdue", "/facturas?ver=vencidas"]],
       pagos: [["Record a payment", "/facturas?para=pago"], ["See paid", "/facturas?ver=pagadas"]],
       cuentas: [["Add or pay a bill", "/flujo#cuentas"]],
@@ -758,7 +904,7 @@ export const TEXTOS = {
     quitarTarea: "Remove",
     estadosTarea: { trabajando: "Working", espera: "Waiting", lista: "Done", fallo: "Didn't work" },
     vias: { sitio: "Worked out by your site", openai: "Answered with OpenAI", chatgpt: "Answered in ChatGPT" },
-    guardo: { guardar_recordatorio: "Reminder", guardar_borrador_factura: "Draft", proponer_pago: "Proposed payment" },
+    guardo: { guardar_recordatorio: "Reminder", guardar_borrador_factura: "Draft", guardar_borrador_estimado: "Estimate", proponer_pago: "Proposed payment" },
     sinPermiso: (tiene, necesita) => `Not saved. The team is on "${tiene}" and this needs "${necesita}". Only the person can change it, on the page, under "My business".`,
     permitir: (nivel) => `Allow "${nivel}" and repeat`,
     otraVez: "Try again",
@@ -808,6 +954,13 @@ export const TEXTOS = {
       entro: { pide: "How much came in this month?", dice: (m) => `This month you received ${dinero(m.recibido, "en")} in confirmed payments.` },
       mes: { pide: "How is the month going?", dice: (m) => `This month you invoiced ${dinero(m.facturado, "en")}, received ${dinero(m.recibido, "en")} and paid ${dinero(m.pagado, "en")} in bills.` },
       borradores: { pide: "Which drafts do I have?", dice: (f) => (f.length ? `To approve:\n${lista(f.map((x) => `${x.codigo}, ${x.cliente}: ${dinero(x.total_centavos, "en")}`))}` : "You have no drafts to approve.") },
+      estimados: {
+        pide: "Which estimates are waiting for an answer?",
+        dice: (esperan, aceptados) => [
+          esperan.length ? `Waiting for an answer:\n${lista(esperan.map((x) => `${x.codigo}, ${x.cliente}: ${dinero(x.total_centavos, "en")}, the price ${x.situacion === "vencido" ? "expired" : "is good until"} ${x.situacion === "vencido" ? "on " : ""}${fechaCorta(x.vence, "en")}`))}` : "No estimate is waiting for an answer.",
+          ...(aceptados.length ? [`Accepted, invoice still to be made:\n${lista(aceptados.map((x) => `${x.codigo}, ${x.cliente}: ${dinero(x.total_centavos, "en")}`))}`] : []),
+        ].join("\n"),
+      },
     },
     equipoIA: "Your team with artificial intelligence",
     clave: {
@@ -869,7 +1022,7 @@ export const TEXTOS = {
       contesto: "This is what your team answered",
       ahora: "What to do now",
       despues: [
-        ["Decide what your team can prepare", "At first it only reads. With Drafts it also prepares invoices and reminders. You approve each one."],
+        ["Decide what your team can prepare", "At first it only reads. With Drafts it also prepares estimates, invoices and reminders. You approve each one."],
         ["Ask for something", "Tap an idea or write your own in the office."],
         ["Review what it prepared", "It appears under Needs your decision. Nothing is sent or approved by itself."],
         ["Watch your spending", "Your site stops at 60 questions a day, and OpenAI at the limit you set. Here you see how much you've used."],
@@ -949,6 +1102,53 @@ export const TEXTOS = {
       `Write a friendly payment reminder, under 900 characters, in ${f.cliente_idioma === "en" ? "English" : "Spanish"}. Customer: ${f.cliente}. Invoice: ${f.codigo}. Still owed: ${monto}. Due date: ${f.vence}. Don't make up details or threaten.`,
     anular: "Void invoice",
     anularNota: "Use it only if the invoice was a mistake. Its number stays in the history.",
+    deposito: "Deposit (optional)",
+    depositoAyuda: "To start the job. Enter an amount, or a part of the total, such as 50%.",
+    depositoCuanto: "How much can I ask for?",
+    depositoRegla: "Some states limit it for work on homes. In California it's 10% of the price or $1,000, whichever is less. Ask about your state's rule. This isn't legal advice.",
+    depositoCorto: "Deposit",
+    faltaDeposito: (monto) => `Deposit still missing: ${monto}`,
+    enviarFactura: "Send the invoice",
+    enviarTexto: "The message is already written, in your customer's language. You send it.",
+    enviarPdf: "To send the document too, save it as a PDF and add it to the message.",
+    vieneDe: "From estimate",
+    pagarEnLinea: "Pay online",
+    estimado: {
+      uno: "Estimate", titulo: "Estimates", nuevo: "Make an estimate", cambiar: "Change the estimate",
+      vacio: "There are no estimates here. Make one to tell your customer the price before you invoice.",
+      filtros: { abiertos: "Open", esperan: "Waiting for an answer", aceptados: "Accepted", todos: "All" },
+      situaciones: { borrador: "Draft", aprobado: "Waiting for an answer", vencido: "Price expired", aceptado: "Accepted", rechazado: "They said no", descartado: "Discarded", facturado: "Invoiced" },
+      emision: "Estimate date", vence: "Price good until", hasta: "Price good until", vencio: "Price was good until",
+      aprobar: "Approve estimate", aprobarNota: "Once approved it gets its number and you can send it. Nothing is sent on its own.",
+      enviar: "Send the estimate",
+      respuesta: "What did your customer say?",
+      respuestaTexto: "Your customer answers you by message. Note their answer here.",
+      si: "They said yes, make the invoice", siLuego: "They said yes, invoice later", no: "They said no",
+      siNota: (dias) => `The invoice has the same jobs and prices, already approved, with today's date and ${dias} ${dias === 1 ? "day" : "days"} to pay.`,
+      aceptado: "Your customer accepted", facturar: "Make the invoice", cambiarAntes: "Change something first",
+      rechazado: "Your customer said no", rechazadoTexto: "You can change the price or the job and send it again. It keeps its number.",
+      facturado: "It already has an invoice", verFactura: (codigo) => `See invoice ${codigo}`,
+      otraFactura: "Its invoice was removed. You can make another one.",
+      cambios: "Did they ask for changes?", cambiosTexto: "When you change it, it goes back to a draft, with the same number, until you approve it again.",
+      firma: "I accept this estimate", firmaFecha: "Date", para: "Prepared for",
+    },
+    marca: {
+      titulo: "How your customers see you",
+      texto: "Your logo and your payment link appear on your estimates and invoices.",
+      logo: "Your logo", logoAyuda: "A picture from your phone or computer. We make it small for you.",
+      guardarLogo: "Save logo", quitarLogo: "Remove logo", logoActual: "Your current logo",
+      enlace: "Your payment link", enlaceAyuda: "It's the link from your own account. The money goes to you and never passes through this office.",
+      guardarEnlace: "Save link", probarEnlace: "Open my link to check it",
+      como: "How do I get my link?",
+      pasos: [
+        ["PayPal", "Create your PayPal.Me at paypal.com/paypalme. The amount is filled in on each invoice."],
+        ["Stripe", "Under Payment Links, create a link and choose to let customers decide what to pay."],
+        ["Square", "Under Payment Links, create a link to collect a payment, and try it yourself before you save it."],
+      ],
+      costo: "Each company charges its own fee. With Stripe and Square, your customer checks the amount before paying.",
+      seguro: "Only you can change this link, and only on this page. Your team and ChatGPT can't.",
+      pago: "When you get paid, record it on the invoice. This office doesn't see your account.",
+    },
     factura: "Invoice",
     para: "Bill to",
     formas: "Ways to pay",
@@ -1047,12 +1247,18 @@ export const TEXTOS = {
       ejemplo: "Sample answer. Ask the same question in your office to see today's.",
       tipos: {
         respuesta: ["answer", "answers"], factura_creada: ["draft", "drafts"], factura_editada: ["change to a draft", "changes to drafts"],
+        estimado_creado: ["estimate", "estimates"], estimado_editado: ["change to an estimate", "changes to estimates"],
         recordatorio_guardado: ["reminder", "reminders"], pago_propuesto: ["proposed payment", "proposed payments"], otro: ["other thing", "other things"],
       },
       hizo: {
         respuesta: ["answered", "answered", "a question", "# questions"],
         factura_creada: ["prepared", "prepared", "a draft", "# drafts"], factura_editada: ["changed", "changed", "a draft", "drafts # times"],
         factura_aprobada: ["approved", "approved", "an invoice", "# invoices"], factura_descartada: ["discarded", "discarded", "a draft", "# drafts"],
+        estimado_creado: ["prepared", "prepared", "an estimate", "# estimates"], estimado_editado: ["changed", "changed", "an estimate", "estimates # times"],
+        estimado_aprobado: ["approved", "approved", "an estimate", "# estimates"], estimado_descartado: ["discarded", "discarded", "an estimate", "# estimates"],
+        estimado_aceptado: ["noted", "noted", "an estimate as accepted", "# estimates as accepted"], estimado_rechazado: ["noted", "noted", "an estimate as not accepted", "# estimates as not accepted"],
+        estimado_facturado: ["turned", "turned", "an estimate into an invoice", "# estimates into invoices"],
+        marca_logo: ["changed", "changed", "the logo", "the logo # times"], marca_enlace: ["changed", "changed", "the payment link", "the payment link # times"],
         factura_anulada: ["voided", "voided", "an invoice", "# invoices"], pago_registrado: ["recorded", "recorded", "a payment", "# payments"],
         pago_propuesto: ["proposed", "proposed", "a payment", "# payments"], pago_rechazado: ["rejected", "rejected", "a payment", "# payments"],
         pago_anulado: ["voided", "voided", "a payment", "# payments"], recordatorio_guardado: ["prepared", "prepared", "a reminder", "# reminders"],
@@ -1071,6 +1277,9 @@ export const TEXTOS = {
       recordatorio_rechazado: "Reminder rejected", recordatorio_enviado: "Reminder marked as sent",
       cuenta_agregada: "Bill added", cuenta_pagada: "Bill paid", cuenta_quitada: "Bill removed",
       saldo: "Today's money updated", negocio: "Business details saved", permiso: "Team permission changed",
+      estimado_creado: "Estimate prepared", estimado_editado: "Estimate changed", estimado_aprobado: "Estimate approved", estimado_descartado: "Estimate discarded",
+      estimado_aceptado: "Estimate accepted by the customer", estimado_rechazado: "Estimate not accepted", estimado_facturado: "Estimate turned into an invoice",
+      marca_logo: "Logo changed", marca_enlace: "Payment link changed",
     },
     sinSesion: "Sign in with your ChatGPT account to see your office.",
   },

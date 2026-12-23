@@ -1,6 +1,7 @@
 // A fictional business, so the department never opens empty. Dates move with today's date.
 import { hoyEn, sumarDias } from "../dinero.js";
 import { Aviso } from "./comun.js";
+import { aprobarEstimado, crearEstimado, moverEstimado } from "./estimados.js";
 import { aprobarFactura, crearBorrador, leerFactura } from "./facturas.js";
 import { agregarCuenta } from "./flujo.js";
 import { leerNegocio } from "./negocio.js";
@@ -23,6 +24,17 @@ const FACTURAS = {
     ["Sample Realty", "en", -20, -5, [["House preparation for sale", "1", "1250"]], []],
     ["Jardines de Prueba", "es", -8, 7, [["Monthly maintenance", "1", "480"]], []],
     ["Cafetería Inventada", "es", -4, 18, [["Shelf installation", "6.5", "80"], ["Wood and hardware", "1", "210"]], [[-4, "200", "Zelle"]]],
+  ],
+};
+// Estimates: [customer, language, issued, good until, lines, deposit, whether the customer accepted].
+const ESTIMADOS = {
+  es: [
+    ["Salón Imaginario", "es", -6, 24, [["Remodelación del baño", "1", "1200"], ["Azulejos y materiales", "1", "350"]], "50%", false],
+    ["Escuela de Ejemplo", "en", -3, 27, [["Pintura de dos salones", "2", "480"]], "50%", true],
+  ],
+  en: [
+    ["Salón Imaginario", "es", -6, 24, [["Bathroom remodel", "1", "1200"], ["Tile and materials", "1", "350"]], "50%", false],
+    ["Escuela de Ejemplo", "en", -3, 27, [["Painting of two classrooms", "2", "480"]], "50%", true],
   ],
 };
 const TEXTOS = {
@@ -52,6 +64,13 @@ async function repartirEnDias(db, ownerId, hoy, lengua) {
       .bind(ownerId),
     db
       .prepare(
+        `UPDATE actividad SET cuando = (SELECT e.emision FROM estimados e JOIN clientes c ON c.owner_id = e.owner_id AND c.cliente_id = e.cliente_id
+           WHERE e.owner_id = ?1 AND c.nombre || ' · ' || e.total_centavos = actividad.despues) || CASE accion WHEN 'estimado_aceptado' THEN 'T21:00:00.000Z' ELSE 'T16:00:00.000Z' END
+         WHERE owner_id = ?1 AND es_ejemplo = 1 AND accion IN ('estimado_creado', 'estimado_aprobado', 'estimado_aceptado')`,
+      )
+      .bind(ownerId),
+    db
+      .prepare(
         `INSERT INTO tareas (owner_id, tarea_id, area, texto, estado, via, respuesta, creado, terminado, es_ejemplo)
          SELECT ?1, (SELECT COALESCE(MAX(tarea_id), 0) FROM tareas WHERE owner_id = ?1) + key + 1, value ->> 'area', value ->> 'texto', 'lista', 'sitio', ?2,
            value ->> 'cuando', value ->> 'cuando', 1 FROM json_each(?3)`,
@@ -75,6 +94,8 @@ export async function cargarEjemplos(db, ownerId, { idioma, zona }) {
   if (meta.changes === 0) throw new Aviso("ejemplos_ya", 409);
   const negocio = await leerNegocio(db, ownerId);
   const hoy = hoyEn(zona, ahora);
+  // An earlier version of the office removes the examples without knowing about estimates.
+  await db.batch(quitarEstimados(db, ownerId));
   const datos = (cliente, idiomaCliente, emision, vence, partidas) => ({
     cliente, idioma: idiomaCliente, emision: sumarDias(hoy, emision), vence: sumarDias(hoy, vence), impuesto: "0",
     partidas: partidas.map(([descripcion, cantidad, precio]) => ({ descripcion, cantidad, precio })),
@@ -86,6 +107,11 @@ export async function cargarEjemplos(db, ownerId, { idioma, zona }) {
     for (const [dia, importe, metodo] of pagos) await registrarPago(db, ownerId, id, { fecha: sumarDias(hoy, dia), importe, metodo }, hoy, null);
     ids.push(id);
   }
+  for (const [cliente, idiomaCliente, emision, vence, partidas, deposito, acepto] of ESTIMADOS[lengua]) {
+    const id = await crearEstimado(db, ownerId, { ...datos(cliente, idiomaCliente, emision, vence, partidas), deposito }, "persona", { ejemplo: 1 });
+    await aprobarEstimado(db, ownerId, id, 1, hoy);
+    if (acepto) await moverEstimado(db, ownerId, id, 2, "aceptado", hoy);
+  }
   await crearBorrador(db, ownerId, datos("Consultorio de Muestra", "es", 0, 15, [t.borrador]), "asistente", { ejemplo: 1 });
   const pendiente = await leerFactura(db, ownerId, ids[1], hoy);
   await guardarRecordatorio(db, ownerId, ids[1], recordatorio(pendiente, negocio, hoy), "asistente");
@@ -96,6 +122,13 @@ export async function cargarEjemplos(db, ownerId, { idioma, zona }) {
   await repartirEnDias(db, ownerId, hoy, lengua);
 }
 
+const quitarEstimados = (db, ownerId) => [
+  db
+    .prepare("DELETE FROM partidas_estimado WHERE owner_id = ?1 AND estimado_id IN (SELECT estimado_id FROM estimados WHERE owner_id = ?1 AND es_ejemplo = 1)")
+    .bind(ownerId),
+  db.prepare("DELETE FROM estimados WHERE owner_id = ? AND es_ejemplo = 1").bind(ownerId),
+];
+
 // Removes every fictional record and nothing else.
 export async function quitarEjemplos(db, ownerId) {
   const deFactura = (tabla) =>
@@ -104,6 +137,9 @@ export async function quitarEjemplos(db, ownerId) {
       .bind(ownerId);
   const directo = (tabla) => db.prepare(`DELETE FROM ${tabla} WHERE owner_id = ? AND es_ejemplo = 1`).bind(ownerId);
   await db.batch([
+    ...quitarEstimados(db, ownerId),
+    // A logo tried on the example business goes with it.
+    db.prepare("DELETE FROM logos WHERE owner_id = ?1 AND EXISTS (SELECT 1 FROM negocio WHERE owner_id = ?1 AND es_ejemplo = 1)").bind(ownerId),
     deFactura("recordatorios"),
     deFactura("pagos"),
     deFactura("partidas"),

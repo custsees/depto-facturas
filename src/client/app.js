@@ -105,7 +105,14 @@ for (const grupo of todos("[data-lineas]")) {
     const campo = (linea, nombre) => centavos(linea.querySelector(`[name=${nombre}]`).value);
     const subtotal = todos("[data-linea]", grupo).reduce((s, l) => s + Math.round((campo(l, "cantidad") * campo(l, "precio")) / 100), 0);
     const impuesto = Math.round((subtotal * centavos(forma.elements.impuesto.value)) / 10_000);
-    total.querySelector("strong").textContent = dinero.format((subtotal + impuesto) / 100);
+    const suma = subtotal + impuesto;
+    total.querySelector("strong").textContent = dinero.format(suma / 100);
+    const escrito = forma.elements.deposito.value.trim();
+    const parte = /^(\d{1,3}(?:\.\d{1,2})?)\s*%$/.exec(escrito);
+    const pedido = parte ? Math.round((suma * Number(parte[1])) / 100) : centavos(escrito);
+    const deposito = total.querySelector("[data-deposito]");
+    deposito.hidden = !pedido || pedido > suma;
+    deposito.querySelector("strong").textContent = dinero.format(pedido / 100);
   };
   agregar.hidden = total.hidden = false;
   agregar.addEventListener("click", () => {
@@ -119,6 +126,42 @@ for (const grupo of todos("[data-lineas]")) {
   });
   forma.addEventListener("input", sumar);
   sumar();
+}
+
+// A photo from a phone is far too large for an invoice, so the browser makes the logo small before sending it.
+const ANCHO_LOGO = 480;
+const ALTO_LOGO = 240;
+const leerComo = (archivo) =>
+  new Promise((listo, mal) => {
+    const lector = new FileReader();
+    lector.onload = () => listo(lector.result);
+    lector.onerror = mal;
+    lector.readAsDataURL(archivo);
+  });
+for (const campo of todos("[data-logo]")) {
+  campo.addEventListener("change", async () => {
+    const [archivo] = campo.files;
+    if (!archivo) return;
+    const boton = campo.form.querySelector("button");
+    boton.disabled = true;
+    try {
+      const imagen = new Image();
+      imagen.src = await leerComo(archivo);
+      await imagen.decode();
+      const escala = Math.min(1, ANCHO_LOGO / imagen.width, ALTO_LOGO / imagen.height);
+      const lienzo = Object.assign(document.createElement("canvas"), { width: Math.max(1, Math.round(imagen.width * escala)), height: Math.max(1, Math.round(imagen.height * escala)) });
+      const pincel = lienzo.getContext("2d");
+      pincel.imageSmoothingQuality = "high";
+      pincel.drawImage(imagen, 0, 0, lienzo.width, lienzo.height);
+      const hecho = await new Promise((listo) => lienzo.toBlob(listo, "image/png"));
+      const caja = new DataTransfer();
+      caja.items.add(new File([hecho], "logo.png", { type: "image/png" }));
+      campo.files = caja.files;
+    } catch {
+      // The site checks the original file and says what is wrong with it.
+    }
+    boton.disabled = false;
+  });
 }
 
 // The amount of each day, with a mouse, a finger or the arrow keys.
