@@ -152,8 +152,9 @@ export async function quitarEjemplos(db, ownerId) {
       .bind(ownerId);
   await db.batch([
     ...quitarEstimados(db, ownerId),
-    // A logo tried on the example business goes with it.
-    db.prepare("DELETE FROM logos WHERE owner_id = ?1 AND EXISTS (SELECT 1 FROM negocio WHERE owner_id = ?1 AND es_ejemplo = 1)").bind(ownerId),
+    // What was tried on the example business goes with it: the logo, and what its record says without a mark.
+    ...["logos", "actividad"].map((tabla) =>
+      db.prepare(`DELETE FROM ${tabla} WHERE owner_id = ?1 AND EXISTS (SELECT 1 FROM negocio WHERE owner_id = ?1 AND es_ejemplo = 1)`).bind(ownerId)),
     deFactura("recordatorios"),
     deFactura("pagos"),
     deFactura("partidas"),

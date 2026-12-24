@@ -200,6 +200,7 @@ test("a copy keeps the folder, and the examples go away with theirs", async () =
   const ejemplo = crearSitio();
   await ejemplo.enviar("/ejemplos", { idioma: "en", zona: NEGOCIO.zona });
   assert.match((await ejemplo.ver("/impuestos")).texto, /<h1>Set aside \$40\.00<\/h1>/);
+  await ejemplo.enviar("/impuestos/quitar", { apartado: 2 });
   await ejemplo.enviar("/ejemplos/quitar");
   for (const tabla of ["reglas_apartado", "apartados", "ayudantes", "cuentas_pagadas", "actividad"]) {
     assert.equal(ejemplo.db.sqlite.prepare(`SELECT COUNT(*) AS n FROM ${tabla}`).get().n, 0, tabla);
