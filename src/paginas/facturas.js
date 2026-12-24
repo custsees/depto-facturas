@@ -5,6 +5,7 @@ import { TEXTOS, fecha, fechaCorta, mensajeFactura } from "../textos.js";
 import { cabeEnPdf, hacerPdf } from "../pdf.js";
 import { forma, h } from "./html.js";
 import { rotulo } from "./oficina.js";
+import { serviciosParaElegir } from "./servicios.js";
 
 // Each status takes the color of the area that works on it.
 const DE_SITUACION = { borrador: "facturas", vencida: "cobros", pagada: "pagos", parcial: "pagos" };
@@ -44,7 +45,7 @@ const FORMULARIOS = {
 
 // "datos" holds what the person already typed, so a mistake never makes them start again. "previo" is the id and
 // version of the document that is being changed.
-export function formulario({ idioma, negocio, hoy, clientes, datos, previo, clave, tipo = "factura" }) {
+export function formulario({ idioma, negocio, hoy, clientes, servicios, datos, previo, clave, tipo = "factura" }) {
   const t = TEXTOS[idioma];
   const es = FORMULARIOS[tipo](t, negocio);
   const d = datos ?? {
@@ -54,11 +55,11 @@ export function formulario({ idioma, negocio, hoy, clientes, datos, previo, clav
   const vacia = { descripcion: "", cantidad: "1", precio: "" };
   const partidas = [...d.partidas, ...Array(Math.max(previo ? 0 : 2 - d.partidas.length, d.partidas.length ? 0 : 1)).fill(vacia)];
   const opcion = (valor, texto) => h`<option value="${valor}"${d.idioma === valor && h([" selected"])}>${texto}</option>`;
-  const cuerpo = h`<div class="campos"><label>${t.cliente}<small>${t.clienteAyuda}</small><input name="cliente" list="clientes" maxlength="80" autocomplete="off" required value="${d.cliente}"></label><datalist id="clientes">${clientes.map((c) => h`<option value="${c.nombre}">`)}</datalist>
+  const cuerpo = h`<div class="campos"><label>${t.cliente}<small>${t.clienteAyuda}</small><input name="cliente" list="clientes" maxlength="80" autocomplete="off" required value="${d.cliente}"></label><datalist id="clientes">${clientes.map((c) => h`<option value="${c.nombre}" data-idioma="${c.idioma}">`)}</datalist>
 <label>${t.idiomaCliente}<select name="idioma">${opcion("", t.igual)}${opcion("es", t.idiomas.es)}${opcion("en", t.idiomas.en)}</select></label></div>
 <div class="campos"><label>${t.telefono}<input name="telefono" type="tel" maxlength="30" value="${d.telefono}"></label><label>${t.correo}<input name="correo" type="email" maxlength="120" value="${d.correo}"></label></div>
 <div class="campos"><label>${es.emision}<input name="emision" type="date" required value="${d.emision}"></label><label>${es.vence}<input name="vence" type="date" required value="${d.vence}"></label><label>${t.impuestoPct}<input name="impuesto" inputmode="decimal" maxlength="6" value="${d.impuesto}"></label></div>
-<fieldset data-lineas><legend class="etiqueta">${t.trabajos}</legend>${partidas.map((p, i) => linea(p, i, t))}<button class="texto" type="button" data-agregar hidden>${t.agregarLinea}</button></fieldset>
+<fieldset data-lineas><legend class="etiqueta">${t.trabajos}</legend>${serviciosParaElegir({ t, idioma, servicios })}${partidas.map((p, i) => linea(p, i, t))}<button class="texto" type="button" data-agregar hidden>${t.agregarLinea}</button></fieldset>
 <div class="pila"><label>${t.deposito}<small>${t.depositoAyuda}</small><input class="medio" name="deposito" maxlength="14" autocomplete="off" value="${d.deposito}"></label><details><summary>${t.depositoCuanto}</summary><p class="suave">${t.depositoRegla}</p></details></div>
 <p class="num" data-total="${idioma}" aria-live="polite" hidden>${t.totalAhora}: <strong></strong><span data-deposito hidden> · ${t.depositoCorto}: <strong></strong></span></p>
 <label>${t.nota}<input name="nota" maxlength="400" value="${d.nota}"></label><div class="fila"><button>${t.guardarBorrador}</button><a href="${previo ? `${es.uno}/${previo.id}` : es.lista}">${t.volver}</a></div>`;
@@ -124,7 +125,7 @@ export function detalle({ idioma, negocio, hoy, f, clave }) {
   const borrador = f.estado === "borrador";
   const aprobada = f.estado === "aprobada";
   const confirmados = f.pagos.some((p) => p.estado === "confirmado");
-  const pagos = h`<section id="pago" class="pila">${rotulo("pagos", t.pagos)}${aprobada && f.falta_deposito > 0 && h`<p class="alerta">${t.faltaDeposito(dinero(f.falta_deposito, idioma))}</p>`}${f.pagos.length ? h`<ul class="lista">${f.pagos.map((p) => h`<li><div class="renglon"><strong class="num">${dinero(p.importe_centavos, idioma)}</strong><span class="suave">${t.estadosPago[p.estado]}</span><span class="suave">${fechaCorta(p.fecha, idioma)}${p.metodo && ` · ${p.metodo}`}</span></div>
+  const pagos = h`<section id="pago" class="pila">${rotulo("pagos", t.pagos)}${aprobada && f.falta_deposito > 0 && h`<p class="alerta">${t.faltaDeposito(dinero(f.falta_deposito, idioma))}</p>`}${f.pagos.length ? h`<ul class="lista">${f.pagos.map((p) => h`<li><div class="renglon"><strong class="num">${dinero(p.importe_centavos, idioma)}</strong><span class="suave">${t.estadosPago[p.estado]}</span><span class="suave">${fechaCorta(p.fecha, idioma)}${p.metodo && ` · ${p.metodo}`}</span>${p.parte > 0 && h`<a class="chica" href="/impuestos">${t.impuestos.parteDe(dinero(p.parte, idioma))}</a>`}</div>
 ${p.estado === "propuesto" && h`<div class="fila" style="margin-top:.6rem">${forma("/pago/confirmar", { pago: p.pago_id }, h`<button>${t.confirmar}</button>`)}${forma("/pago/quitar", { pago: p.pago_id }, h`<button class="texto">${t.rechazar}</button>`)}</div>`}
 ${p.estado === "confirmado" && h`<details><summary>${t.anularPago}</summary><div>${forma("/pago/quitar", { pago: p.pago_id }, h`<button class="claro">${t.anularPago}</button>`)}</div></details>`}</li>`)}</ul>` : h`<p class="suave">${t.sinPagos}</p>`}
 ${f.saldo > 0 && h`<h3>${t.anotarPago}</h3>${forma("/pago/registrar", { factura: f.factura_id, clave }, h`<div class="campos"><label>${t.monto}<input name="importe" inputmode="decimal" maxlength="14" required value="${((f.falta_deposito || f.saldo) / 100).toFixed(2)}"></label><label>${t.fecha}<input name="fecha" type="date" max="${hoy}" required value="${hoy}"></label><label>${t.metodo}<input name="metodo" maxlength="40" placeholder="${t.metodoEj}"></label></div><button style="margin-top:.75rem">${t.guardarPago}</button>`)}`}</section>`;

@@ -3,6 +3,7 @@
 import { leerActividad } from "./datos/comun.js";
 import { DIAS_SIN_RESPUESTA, listarEstimados } from "./datos/estimados.js";
 import { codigoDe, listarFacturas } from "./datos/facturas.js";
+import { mirarImpuestos } from "./datos/impuestos.js";
 import { listarCuentas, proyectar, saldoDeHoy } from "./datos/flujo.js";
 import { sumarMes } from "./datos/pagos.js";
 import { leerPropuestas } from "./datos/propuestas.js";
@@ -15,7 +16,7 @@ export const AREA_DE = { factura: "facturas", estimado: "facturas", recordatorio
 const RECIENTE = 5 * 60_000;
 
 // The desk each recorded action belongs to. The rest is Nora's.
-export const areaDeActo = (accion) => ({ ...AREA_DE, saldo: "flujo" })[accion.split("_")[0]] ?? "nora";
+export const areaDeActo = (accion) => ({ ...AREA_DE, saldo: "flujo", ayudante: "cuentas", apartado: "pagos", servicio: "facturas" })[accion.split("_")[0]] ?? "nora";
 
 // Everything that waits for the person: drafts of invoices and estimates, reminders, and proposed payments and bills.
 // "conMensaje" has the invoices with a reminder already prepared or approved.
@@ -103,6 +104,7 @@ export async function mirarOficina(db, ownerId, negocio, hoy) {
 
   // The day at a glance: at most one line per desk, and only if there is something to do.
   const r = t.dia;
+  const { falta: porApartar } = await mirarImpuestos(db, ownerId);
   const pronto = pagar(3);
   const sinMensaje = vencidas.filter((f) => !conMensaje.has(f.factura_id));
   const vencenHoy = abiertas.filter((f) => f.vence === hoy);
@@ -114,7 +116,8 @@ export async function mirarOficina(db, ownerId, negocio, hoy) {
   const ronda = [
     pronto.length > 0 && { area: "cuentas", texto: r.cuentas(pronto.length, pronto[0].nombre, monto(total(pronto)), pronto.some((e) => e.atrasada)) },
     sinMensaje.length > 0 && { area: "cobros", texto: r.cobros(sinMensaje.length, monto(suma(sinMensaje))) },
-    sinDeposito.length > 0 && { area: "pagos", texto: r.pagos(sinDeposito.length, sumar(sinDeposito, "falta_deposito")) },
+    sinDeposito.length > 0 ? { area: "pagos", texto: r.pagos(sinDeposito.length, sumar(sinDeposito, "falta_deposito")) }
+      : porApartar > 0 && { area: "pagos", texto: r.apartar(monto(porApartar)) },
     deFacturas && { area: "facturas", texto: deFacturas },
     falta && { area: "flujo", texto: r.flujo(monto(-p.minimo.saldo), dia(p.minimo.fecha)) },
   ].filter(Boolean);

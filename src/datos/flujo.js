@@ -1,5 +1,6 @@
 import { aCentavos, esFecha, siguienteFecha, sumarDias } from "../dinero.js";
-import { Aviso, anotar, cambio, limpiar } from "./comun.js";
+import { AYUDANTE_ID, guardarAyudante } from "./ayudantes.js";
+import { Aviso, anotar, cambio, claveDe, limpiar } from "./comun.js";
 
 export const DIAS = 30;
 export const REPITE = ["no", "semana", "quincena", "mes"];
@@ -19,14 +20,16 @@ export async function agregarCuenta(db, ownerId, datos, { clave = null, ejemplo 
   if (!importe) throw new Aviso("monto_invalido");
   if (!esFecha(datos.vence)) throw new Aviso("fecha_invalida");
   if (!REPITE.includes(datos.repite)) throw new Aviso("repite_invalido");
+  const ayudante = limpiar(datos.ayudante, 80);
   await db.batch([
+    ...(ayudante ? [guardarAyudante(db, ownerId, ayudante, ejemplo)] : []),
     db
       .prepare(
-        `INSERT INTO cuentas (owner_id, cuenta_id, nombre, vence, dia, importe_centavos, repite, clave, es_ejemplo)
-         VALUES (?1, (SELECT COALESCE(MAX(cuenta_id), 0) + 1 FROM cuentas WHERE owner_id = ?1), ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+        `INSERT INTO cuentas (owner_id, cuenta_id, nombre, vence, dia, importe_centavos, repite, clave, es_ejemplo, ayudante_id)
+         VALUES (?1, (SELECT COALESCE(MAX(cuenta_id), 0) + 1 FROM cuentas WHERE owner_id = ?1), ?2, ?3, ?4, ?5, ?6, ?7, ?8, ${AYUDANTE_ID(9)})
          ON CONFLICT (owner_id, clave) DO NOTHING`,
       )
-      .bind(ownerId, nombre, datos.vence, Number(datos.vence.slice(8)), importe, datos.repite, clave, ejemplo),
+      .bind(ownerId, nombre, datos.vence, Number(datos.vence.slice(8)), importe, datos.repite, clave, ejemplo, claveDe(ayudante)),
     anotar(db, ownerId, { quien: "persona", accion: "cuenta_agregada", despues: `${nombre} · ${importe}`, ejemplo }),
   ]);
 }
@@ -65,7 +68,8 @@ export async function quitarCuenta(db, ownerId, cuentaId) {
   if (!cambio(quitada)) throw new Aviso("cambio_mientras", 409);
 }
 
-// Today's money: the balance the person typed, plus what was recorded as paid in or out since then.
+// Today's money: the balance the person typed, plus what was recorded as paid in or out since then, and without
+// what was set aside for taxes.
 export async function saldoDeHoy(db, ownerId, negocio) {
   const fila = await db
     .prepare(
@@ -73,6 +77,8 @@ export async function saldoDeHoy(db, ownerId, negocio) {
          COALESCE((SELECT SUM(importe_centavos) FROM pagos WHERE owner_id = ?1 AND estado = 'confirmado'
            AND (fecha > ?2 OR (fecha = ?2 AND creado > ?3))), 0)
          - COALESCE((SELECT SUM(importe_centavos) FROM cuentas_pagadas WHERE owner_id = ?1
+           AND (fecha > ?2 OR (fecha = ?2 AND creado > ?3))), 0)
+         - COALESCE((SELECT SUM(importe_centavos) FROM apartados WHERE owner_id = ?1 AND tipo = 'apartado' AND estado = 'bien'
            AND (fecha > ?2 OR (fecha = ?2 AND creado > ?3))), 0) AS desde`,
     )
     .bind(ownerId, negocio.saldo_fecha, negocio.saldo_en)

@@ -5,6 +5,7 @@ import { Aviso } from "./datos/comun.js";
 import { listarEstimados } from "./datos/estimados.js";
 import { leerFactura, listarFacturas } from "./datos/facturas.js";
 import { listarCuentas, proyectar, saldoDeHoy } from "./datos/flujo.js";
+import { mirarImpuestos } from "./datos/impuestos.js";
 import { sumarMes } from "./datos/pagos.js";
 import { enBase64, leerBytes, tipoDeImagen } from "./datos/marca.js";
 import { guardarRecordatorio } from "./datos/recordatorios.js";
@@ -18,6 +19,7 @@ import { TEXTOS, recordatorio } from "./textos.js";
 // The one-tap questions, and the desk that answers each one.
 export const RAPIDAS = {
   hoy: "nora", recordar: "cobros", quien_debe: "cobros", alcanza: "flujo", entro: "pagos", por_pagar: "cuentas", mes: "facturas", mas_bajo: "flujo", borradores: "facturas", estimados: "facturas",
+  apartar: "pagos",
 };
 export const EN_INICIO = ["hoy", "quien_debe", "alcanza"];
 
@@ -59,6 +61,8 @@ async function rapida(cual, db, ownerId, negocio) {
       const p = await flujo();
       return { respuesta: t.dice(p.eventos.filter((e) => e.tipo === "sale" && e.fecha <= sumarDias(hoy, 6)), p.sale) };
     }
+    case "apartar":
+      return { respuesta: t.dice(await mirarImpuestos(db, ownerId)) };
     case "borradores":
       return { respuesta: t.dice([...facturas, ...(await listarEstimados(db, ownerId, hoy))].filter((f) => f.estado === "borrador")) };
     case "estimados": {

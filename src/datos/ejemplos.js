@@ -1,9 +1,11 @@
 // A fictional business, so the department never opens empty. Dates move with today's date.
 import { hoyEn, sumarDias } from "../dinero.js";
+import { marcarW9, pagarAyudante } from "./ayudantes.js";
 import { Aviso } from "./comun.js";
 import { aprobarEstimado, crearEstimado, moverEstimado } from "./estimados.js";
 import { aprobarFactura, crearBorrador, leerFactura } from "./facturas.js";
 import { agregarCuenta } from "./flujo.js";
+import { anotarApartado, guardarRegla } from "./impuestos.js";
 import { leerNegocio } from "./negocio.js";
 import { registrarPago } from "./pagos.js";
 import { guardarRecordatorio } from "./recordatorios.js";
@@ -57,9 +59,13 @@ async function repartirEnDias(db, ownerId, hoy, lengua) {
     db
       .prepare(
         `UPDATE actividad SET cuando = CASE accion
+           WHEN 'apartado_regla' THEN (SELECT desde FROM reglas_apartado WHERE owner_id = ?1 AND es_ejemplo = 1) || 'T15:00:00.000Z'
+           WHEN 'apartado_anotado' THEN (SELECT MAX(fecha) FROM apartados WHERE owner_id = ?1 AND importe_centavos = CAST(actividad.despues AS INTEGER)) || 'T18:30:00.000Z'
+           WHEN 'ayudante_pagado' THEN (SELECT MAX(p.fecha) FROM cuentas_pagadas p JOIN cuentas c ON c.owner_id = p.owner_id AND c.cuenta_id = p.cuenta_id
+             WHERE p.owner_id = ?1 AND c.nombre || ' · ' || p.importe_centavos = actividad.despues) || 'T22:00:00.000Z'
            WHEN 'pago_registrado' THEN (SELECT MAX(fecha) FROM pagos p WHERE p.owner_id = ?1 AND p.factura_id = actividad.factura_id) || 'T18:00:00.000Z'
            ELSE (SELECT emision FROM facturas f WHERE f.owner_id = ?1 AND f.factura_id = actividad.factura_id) || 'T16:00:00.000Z' END
-         WHERE owner_id = ?1 AND es_ejemplo = 1 AND quien = 'persona' AND accion IN ('factura_creada', 'factura_aprobada', 'pago_registrado')`,
+         WHERE owner_id = ?1 AND es_ejemplo = 1 AND quien = 'persona' AND accion IN ('factura_creada', 'factura_aprobada', 'pago_registrado', 'apartado_regla', 'apartado_anotado', 'ayudante_pagado')`,
       )
       .bind(ownerId),
     db
@@ -94,8 +100,8 @@ export async function cargarEjemplos(db, ownerId, { idioma, zona }) {
   if (meta.changes === 0) throw new Aviso("ejemplos_ya", 409);
   const negocio = await leerNegocio(db, ownerId);
   const hoy = hoyEn(zona, ahora);
-  // An earlier version of the office removes the examples without knowing about estimates.
-  await db.batch(quitarEstimados(db, ownerId));
+  // An earlier version of the office removes the examples without knowing about the tables that came later.
+  await db.batch([...quitarEstimados(db, ownerId), ...NUEVAS.map((tabla) => quitarDe(db, ownerId, tabla))]);
   const datos = (cliente, idiomaCliente, emision, vence, partidas) => ({
     cliente, idioma: idiomaCliente, emision: sumarDias(hoy, emision), vence: sumarDias(hoy, vence), impuesto: "0",
     partidas: partidas.map(([descripcion, cantidad, precio]) => ({ descripcion, cantidad, precio })),
@@ -117,16 +123,25 @@ export async function cargarEjemplos(db, ownerId, { idioma, zona }) {
   await guardarRecordatorio(db, ownerId, ids[1], recordatorio(pendiente, negocio, hoy), "asistente");
   const cuentas = [[9, "1100", "mes"], [14, "185", "mes"], [3, "320", "semana"]];
   for (const [i, [dia, importe, repite]] of cuentas.entries()) {
-    await agregarCuenta(db, ownerId, { nombre: t.cuentas[i], importe, vence: sumarDias(hoy, dia), repite }, { ejemplo: 1 });
+    await agregarCuenta(db, ownerId, { nombre: t.cuentas[i], importe, vence: sumarDias(hoy, dia), repite, ayudante: i === 2 ? "Marta Ejemplo" : "" }, { ejemplo: 1 });
   }
+  for (const [nombre, dia, importe, metodo] of [["Marta Ejemplo", -11, "320", "zelle"], ["Marta Ejemplo", -4, "280", "zelle"], ["Luis de Prueba", -9, "180", "efectivo"]]) {
+    await pagarAyudante(db, ownerId, { nombre, fecha: sumarDias(hoy, dia), importe, metodo }, hoy, { ejemplo: 1 });
+  }
+  await marcarW9(db, ownerId, 1, true);
+  // One part of every payment since a month ago. The last one is still waiting to be set aside.
+  await guardarRegla(db, ownerId, { porcentaje: "20", desde: "hoy" }, sumarDias(hoy, -30), 1);
+  for (const [dia, importe] of [[-27, "170"], [-14, "60"]]) await anotarApartado(db, ownerId, { importe }, sumarDias(hoy, dia), { ejemplo: 1 });
   await repartirEnDias(db, ownerId, hoy, lengua);
 }
 
+const NUEVAS = ["reglas_apartado", "apartados", "ayudantes", "servicios", "mensajes"];
+const quitarDe = (db, ownerId, tabla) => db.prepare(`DELETE FROM ${tabla} WHERE owner_id = ? AND es_ejemplo = 1`).bind(ownerId);
 const quitarEstimados = (db, ownerId) => [
   db
     .prepare("DELETE FROM partidas_estimado WHERE owner_id = ?1 AND estimado_id IN (SELECT estimado_id FROM estimados WHERE owner_id = ?1 AND es_ejemplo = 1)")
     .bind(ownerId),
-  db.prepare("DELETE FROM estimados WHERE owner_id = ? AND es_ejemplo = 1").bind(ownerId),
+  quitarDe(db, ownerId, "estimados"),
 ];
 
 // Removes every fictional record and nothing else.
@@ -135,7 +150,6 @@ export async function quitarEjemplos(db, ownerId) {
     db
       .prepare(`DELETE FROM ${tabla} WHERE owner_id = ?1 AND factura_id IN (SELECT factura_id FROM facturas WHERE owner_id = ?1 AND es_ejemplo = 1)`)
       .bind(ownerId);
-  const directo = (tabla) => db.prepare(`DELETE FROM ${tabla} WHERE owner_id = ? AND es_ejemplo = 1`).bind(ownerId);
   await db.batch([
     ...quitarEstimados(db, ownerId),
     // A logo tried on the example business goes with it.
@@ -146,6 +160,6 @@ export async function quitarEjemplos(db, ownerId) {
     db
       .prepare("DELETE FROM cuentas_pagadas WHERE owner_id = ?1 AND cuenta_id IN (SELECT cuenta_id FROM cuentas WHERE owner_id = ?1 AND es_ejemplo = 1)")
       .bind(ownerId),
-    ...["tareas", "actividad", "facturas", "clientes", "cuentas", "cuentas_propuestas", "negocio"].map(directo),
+    ...["tareas", "actividad", "facturas", "clientes", "cuentas", "cuentas_propuestas", ...NUEVAS, "negocio"].map((tabla) => quitarDe(db, ownerId, tabla)),
   ]);
 }

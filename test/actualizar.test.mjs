@@ -44,6 +44,7 @@ const PUBLICADAS = {
   "0.1.0": ["0000_inicio"], "0.2.0": ["0000_inicio", "0001_tareas"], "0.3.0": ["0000_inicio", "0001_tareas", "0002_actualizaciones", "0003_preferencias"],
   "0.7.0": ["0000_inicio", "0001_tareas", "0002_actualizaciones", "0003_preferencias", "0004_avisos_chat"],
   "0.8.0": ["0000_inicio", "0001_tareas", "0002_actualizaciones", "0003_preferencias", "0004_avisos_chat", "0005_estimados"],
+  "0.9.0": ["0000_inicio", "0001_tareas", "0002_actualizaciones", "0003_preferencias", "0004_avisos_chat", "0005_estimados", "0006_versiones_y_manana"],
 };
 for (const [version, tablas] of Object.entries(PUBLICADAS)) {
   test(`an office on ${version} updates with every record in place`, async () => {

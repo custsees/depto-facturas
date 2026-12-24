@@ -121,17 +121,41 @@ for (const grupo of todos("[data-lineas]")) {
     deposito.querySelector("strong").textContent = dinero.format(pedido / 100);
   };
   agregar.hidden = total.hidden = false;
-  agregar.addEventListener("click", () => {
+  const otraLinea = () => {
     const nueva = grupo.querySelector("[data-linea]").cloneNode(true);
     for (const campo of todos("input", nueva)) {
       campo.value = campo.name === "cantidad" ? "1" : "";
       campo.required = false;
     }
     agregar.before(nueva);
-    nueva.querySelector("input").focus();
-  });
+    return nueva;
+  };
+  agregar.addEventListener("click", () => otraLinea().querySelector("input").focus());
+  // Tapping a service fills the first empty line with its price, and its name in the customer's language.
+  const servicios = grupo.querySelector("[data-servicios]");
+  if (servicios) {
+    servicios.hidden = false;
+    servicios.addEventListener("click", (evento) => {
+      const boton = evento.target.closest("[data-precio]");
+      if (!boton) return;
+      const cliente = forma.elements.cliente.value.trim().toLowerCase();
+      const conocido = todos("#clientes option").find((o) => o.value.toLowerCase() === cliente);
+      const idioma = forma.elements.idioma.value || conocido?.dataset.idioma || document.documentElement.lang;
+      const campo = (linea, nombre) => linea.querySelector(`[name=${nombre}]`);
+      const linea = todos("[data-linea]", grupo).find((l) => !campo(l, "descripcion").value.trim() && !campo(l, "precio").value.trim()) ?? otraLinea();
+      campo(linea, "descripcion").value = boton.dataset[idioma === "en" ? "en" : "es"];
+      campo(linea, "precio").value = boton.dataset.precio;
+      sumar();
+    });
+  }
   forma.addEventListener("input", sumar);
   sumar();
+}
+
+// A list that takes the person to their choice, without a second button.
+for (const lista of todos("select[data-mandar]")) {
+  lista.form.querySelector("button").hidden = true;
+  lista.addEventListener("change", () => lista.form.requestSubmit());
 }
 
 // A photo from a phone is far too large to send, so the browser makes it small first.

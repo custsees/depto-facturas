@@ -14,18 +14,28 @@ const COLUMNAS = {
   partidas: ["factura_id", "linea", "descripcion", "cantidad_centesimas", "precio_centavos", "importe_centavos"],
   pagos: ["pago_id", "factura_id", "fecha", "importe_centavos", "metodo", "estado", "creado_por", "creado", "clave"],
   recordatorios: ["recordatorio_id", "factura_id", "texto", "estado", "version", "creado_por", "creado"],
-  cuentas: ["cuenta_id", "nombre", "vence", "dia", "importe_centavos", "repite", "estado", "clave", "es_ejemplo"],
-  cuentas_pagadas: ["cuenta_id", "vence", "fecha", "importe_centavos", "creado"],
+  cuentas: ["cuenta_id", "nombre", "vence", "dia", "importe_centavos", "repite", "estado", "clave", "es_ejemplo", "ayudante_id"],
+  cuentas_pagadas: ["cuenta_id", "vence", "fecha", "importe_centavos", "creado", "metodo"],
   actividad: ["actividad_id", "cuando", "quien", "accion", "factura_id", "antes", "despues", "es_ejemplo"],
   tareas: ["tarea_id", "area", "texto", "estado", "via", "respuesta", "problema", "falta_permiso", "guardados", "creado", "terminado", "clave", "es_ejemplo", "medio"],
   estimados: ["estimado_id", "numero", "cliente_id", "emision", "vence", "impuesto_pb", "subtotal_centavos", "impuesto_centavos", "total_centavos", "deposito_centavos", "nota", "estado", "version", "factura_id", "creado_por", "creado", "clave", "es_ejemplo"],
   partidas_estimado: ["estimado_id", "linea", "descripcion", "cantidad_centesimas", "precio_centavos", "importe_centavos"],
   logos: ["tipo", "datos"],
-  cuentas_propuestas: ["propuesta_id", "nombre", "importe_centavos", "vence", "repite", "pagada", "estado", "creado_por", "creado", "es_ejemplo"],
+  cuentas_propuestas: ["propuesta_id", "nombre", "importe_centavos", "vence", "repite", "pagada", "estado", "creado_por", "creado", "es_ejemplo", "ayudante"],
+  reglas_apartado: ["desde", "porcentaje_pb", "es_ejemplo"],
+  apartados: ["apartado_id", "tipo", "fecha", "importe_centavos", "nota", "estado", "creado", "clave", "es_ejemplo"],
+  ayudantes: ["ayudante_id", "clave", "nombre", "w9", "es_ejemplo"],
+  servicios: ["servicio_id", "clave", "es", "en", "precio_centavos", "es_ejemplo"],
+  mensajes: ["mensaje_id", "clave", "titulo_es", "titulo_en", "es", "en", "es_ejemplo"],
 };
 // Copies made before a table or a column existed don't have it.
-const TABLAS_NUEVAS = ["tareas", "estimados", "partidas_estimado", "logos", "cuentas_propuestas", ...Object.keys(tablasPropias())];
-const COLUMNAS_NUEVAS = { negocio: { enlace_pago: "" }, facturas: { deposito_centavos: 0 }, tareas: { medio: "" } };
+const TABLAS_NUEVAS = [
+  "tareas", "estimados", "partidas_estimado", "logos", "cuentas_propuestas", "reglas_apartado", "apartados", "ayudantes", "servicios", "mensajes", ...Object.keys(tablasPropias()),
+];
+const COLUMNAS_NUEVAS = {
+  negocio: { enlace_pago: "" }, facturas: { deposito_centavos: 0 }, tareas: { medio: "" },
+  cuentas: { ayudante_id: null }, cuentas_pagadas: { metodo: "" }, cuentas_propuestas: { ayudante: "" },
+};
 const TABLAS = Object.keys(COLUMNAS);
 export const MAX_COPIA = 20_000_000;
 

@@ -18,7 +18,10 @@ One page shows a 3D finance office with five areas around Nora, who coordinates 
 - **Collections:** who owes, since when, and reminders in the customer's language. The person approves each one and sends it from their own WhatsApp or email.
 - **Payments:** full or partial. A payment can't exceed the balance, and a mistake is voided, never erased. The owner can add a payment link from their own PayPal, Stripe or Square account, and it appears as a button on what the customer receives.
 - **Bills:** what the business has to pay and when, including the ones that repeat.
-- **Cash flow:** money expected in and out over the next 30 days. Overdue invoices stay apart, because nobody knows when they will be paid.
+- **Helpers:** what the business paid each person who helps on a job, the year's total, and whether it has their W-9. The form itself and its tax number are never stored.
+- **Taxes:** the owner chooses what part of each payment to set aside, and the site says how much is left to save. Sales tax is set aside in full. One Excel file holds the year for the accountant, in Spanish or English.
+- **Services and messages:** a starter pack for cleaning, construction, food, daycare, lawn care or beauty fills the list of services with example prices, and four messages to send. The owner edits everything, and one tap adds a service to an invoice.
+- **Cash flow:** money expected in and out over the next 30 days. Overdue invoices stay apart, because nobody knows when they will be paid. Money set aside for taxes doesn't count.
 
 **Tu día** says what to do today: bills about to be due, overdue invoices without a reminder, accepted estimates without an invoice, missing deposits, and days when money runs short. Everything that waits for a decision appears under **Necesita tu decisión**. One backup file holds everything and restores into an empty office. The page can be white or black.
 
@@ -58,6 +61,10 @@ In a ChatGPT chat with the site's plugin, the assistant answers the question fir
 
 To install one, ChatGPT follows [ACTUALIZAR.md](ACTUALIZAR.md). `scripts/actualizar.mjs` compares the version they installed, their copy and the new version. Files only they changed stay, changes that fit together are combined, and ChatGPT asks about the rest. `src/personal/` holds the owner's colors, names, texts and instructions, and an update never touches it.
 
+### Rules that change every year
+
+`src/datos/impuestos.js` holds the IRS figures the site mentions: the yearly amount that brings up the 1099-NEC notice (`UMBRALES`) and the dates to pay during the year (`FECHAS`). Check them on irs.gov each December. A year that is missing uses the last amount known, and shows no dates.
+
 ### Releasing a version
 
 1. Change the number in `src/version.js` and `package.json`, and add an entry at the top of `novedades.json`, in both languages and without technical words. In `funciones`, say for each feature how it helps (`mejora`), how it is used (`uso`) the page where it is (`ruta`) and its area (`area`: one of the five, `nora` or `negocio`). Use `importante` only for errors in money, data or security.
@@ -69,7 +76,7 @@ To install one, ChatGPT follows [ACTUALIZAR.md](ACTUALIZAR.md). `scripts/actuali
 
 ## Limits
 
-One owner per site, US dollars, one tax rate per invoice. The site is private, so customers can't open it: they receive a message or a PDF, and the owner records their answer and their payments. It doesn't take payments, send messages or give tax, legal or financial advice. Don't store card numbers, health details, Social Security numbers or information about children.
+One owner per site, US dollars, one tax rate per invoice. The site is private, so customers can't open it: they receive a message or a PDF, and the owner records their answer and their payments. It doesn't take payments, send messages or give tax, legal or financial advice. The tax folder organizes what the owner noted: it doesn't work out what they owe. Don't store card numbers, health details, Social Security numbers or information about children.
 
 ## For developers
 
@@ -90,6 +97,8 @@ It needs Node.js 22.13 or newer and has no packages to install.
 | `src/clave.js` | Whether the site sees the owner's key, and whether it works |
 | `src/nora.js` | Answers questions and tasks: one-tap, or with OpenAI |
 | `src/manana.js` | What the morning message says |
+| `src/paquetes.js` | The starter packs, by trade |
+| `src/contador.js` | The Excel file for the accountant, written by `src/excel.js` |
 | `src/mcp.js` | The same tools, for ChatGPT |
 | `src/tarjeta.js` | The card a chat shows with what a version brings |
 | `src/client/` | What runs in the browser, including the 3D office |

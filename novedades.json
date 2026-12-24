@@ -1,5 +1,49 @@
 [
   {
+    "version": "0.10.0",
+    "fecha": "2026-12-24",
+    "tipo": "novedad",
+    "datos": "agrega",
+    "es": {
+      "titulo": "Tu carpeta de impuestos y los precios de tu oficio",
+      "cambios": [
+        "Elige qué parte de cada pago quieres apartar para impuestos, y tu oficina te dice cuánto te falta.",
+        "Anota lo que pagas a tus ayudantes. Ves el total del año y a quién le falta su W-9.",
+        "Descarga todo el año en un archivo de Excel para tu contador.",
+        "Elige tu oficio y empieza con servicios, precios y mensajes: limpieza, construcción, comida, guardería, jardinería o belleza.",
+        "Tu equipo y ChatGPT usan tus servicios y tus precios cuando preparan una factura."
+      ],
+      "antes": "Había que recordar cuánto guardar.",
+      "despues": "Cuánto apartar, y un archivo para tu contador.",
+      "funciones": [
+        { "nombre": "Aparta para tus impuestos", "mejora": "De cada pago que recibes ves cuánto guardar, y los impuestos no te toman por sorpresa.", "uso": "En 30 días, toca Impuestos y elige qué parte apartar.", "ruta": "/impuestos", "area": "pagos" },
+        { "nombre": "Pagos a tus ayudantes", "mejora": "Sabes cuánto le pagaste a cada persona en el año y a quién le falta su W-9.", "uso": "En 30 días, toca Ayudantes y anota cada pago.", "ruta": "/ayudantes", "area": "cuentas" },
+        { "nombre": "Todo listo para tu contador", "mejora": "Un archivo de Excel con lo que recibiste, lo que pagaste, tus facturas y tus ayudantes, en español o en inglés.", "uso": "En 30 días, toca Impuestos y luego Descargar.", "ruta": "/impuestos", "area": "negocio" },
+        { "nombre": "Tus servicios con precio", "mejora": "Elige tu oficio y agrega trabajos a una factura o un estimado con un toque.", "uso": "En Mi negocio, toca Ver mis servicios y elige tu oficio.", "ruta": "/servicios", "area": "facturas" },
+        { "nombre": "Mensajes listos para mandar", "mejora": "Confirma una visita o avisa que terminaste, con el nombre de tu cliente y en su idioma.", "uso": "En Mi negocio, toca Ver mis servicios y luego Mensajes.", "ruta": "/mensajes", "area": "negocio" }
+      ]
+    },
+    "en": {
+      "titulo": "Your tax folder and the prices of your trade",
+      "cambios": [
+        "Choose what part of each payment to set aside for taxes, and your office tells you how much is left to save.",
+        "Note what you pay your helpers. You see the year's total and whose W-9 is missing.",
+        "Download the whole year in one Excel file for your accountant.",
+        "Choose your trade and start with services, prices and messages: cleaning, construction, food, daycare, lawn care or beauty.",
+        "Your team and ChatGPT use your services and your prices when they prepare an invoice."
+      ],
+      "antes": "You had to remember how much to save.",
+      "despues": "How much to set aside, and a file for your accountant.",
+      "funciones": [
+        { "nombre": "Set money aside for taxes", "mejora": "For each payment you receive, you see how much to save, so taxes don't catch you by surprise.", "uso": "Under 30 days, tap Taxes and choose what part to set aside.", "ruta": "/impuestos", "area": "pagos" },
+        { "nombre": "Payments to your helpers", "mejora": "You know what you paid each person this year and whose W-9 is missing.", "uso": "Under 30 days, tap Helpers and note each payment.", "ruta": "/ayudantes", "area": "cuentas" },
+        { "nombre": "Everything ready for your accountant", "mejora": "One Excel file with what you received, what you paid, your invoices and your helpers, in Spanish or English.", "uso": "Under 30 days, tap Taxes, then Download.", "ruta": "/impuestos", "area": "negocio" },
+        { "nombre": "Your services with their prices", "mejora": "Choose your trade and add jobs to an invoice or an estimate with one tap.", "uso": "Under My business, tap See my services and choose your trade.", "ruta": "/servicios", "area": "facturas" },
+        { "nombre": "Messages ready to send", "mejora": "Confirm a visit or say the job is done, with your customer's name and in their language.", "uso": "Under My business, tap See my services, then Messages.", "ruta": "/mensajes", "area": "negocio" }
+      ]
+    }
+  },
+  {
     "version": "0.9.0",
     "fecha": "2026-12-23",
     "tipo": "novedad",

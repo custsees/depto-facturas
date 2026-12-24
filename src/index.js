@@ -1,11 +1,14 @@
 import { claveDe, estadoDeClave } from "./clave.js";
 import { anotarVersion, buscarActualizacion, decidirActualizacion, leerActualizacion, leerFoto } from "./datos/actualizaciones.js";
+import { aniosConDatos, excelDelAnio, juntarAnio } from "./contador.js";
+import { enlazarCuenta, listarAyudantes, marcarW9, pagarAyudante, quitarPagoAyudante } from "./datos/ayudantes.js";
 import { Aviso } from "./datos/comun.js";
 import { MAX_COPIA, exportar, restaurar } from "./datos/copia.js";
 import { cargarEjemplos, quitarEjemplos } from "./datos/ejemplos.js";
 import { aprobarEstimado, crearEstimado, editarEstimado, facturarEstimado, leerEstimado, listarEstimados, moverEstimado, SE_EDITA } from "./datos/estimados.js";
 import { anularFactura, aprobarFactura, crearBorrador, descartarFactura, editarBorrador, leerFactura, listarClientes, listarFacturas } from "./datos/facturas.js";
 import { agregarCuenta, listarCuentas, pagarCuenta, proyectar, quitarCuenta, saldoDeHoy } from "./datos/flujo.js";
+import { anotarApartado, anotarImpuesto, guardarRegla, leerReglas, mirarImpuestos, parteDe, quitarApartado } from "./datos/impuestos.js";
 import { guardarManana, leerManana } from "./datos/manana.js";
 import { MAX_LOGO, guardarLogo, leerLogo, quitarLogo } from "./datos/marca.js";
 import { PERMISOS, cambiarIdioma, cambiarPermiso, guardarEnlace, guardarNegocio, guardarSaldo, leerNegocio } from "./datos/negocio.js";
@@ -13,6 +16,7 @@ import { confirmarPago, quitarPago, registrarPago } from "./datos/pagos.js";
 import { guardarDireccion, guardarTema, leerPreferencias } from "./datos/preferencias.js";
 import { aceptarPropuesta, leerPropuestas, rechazarPropuesta } from "./datos/propuestas.js";
 import { aprobarRecordatorio, guardarRecordatorio, marcarEnviado, rechazarRecordatorio } from "./datos/recordatorios.js";
+import { agregarServicio, guardarMensaje, guardarServicios, listarMensajes, listarServicios, ponerPaquete, quitarServicio } from "./datos/servicios.js";
 import { leerTarea, leerTareas, quitarTarea, ultimaDeOpenAI } from "./datos/tareas.js";
 import { EQUIPO, PERIODOS, leerTrabajo } from "./datos/trabajo.js";
 import { esZona, hoyEn } from "./dinero.js";
@@ -21,16 +25,20 @@ import { responderMcp } from "./mcp.js";
 import { MAX_FOTO, MAX_VOZ, preguntar } from "./nora.js";
 import { AREAS, mirarOficina } from "./oficina.js";
 import { paginaActualizar } from "./paginas/actualizar.js";
+import { paginaAyudantes } from "./paginas/ayudantes.js";
 import { paginaClave } from "./paginas/clave.js";
 import { detalleEstimado, hojaEstimado, listaEstimados, sePuedeVer } from "./paginas/estimados.js";
 import { datosDe, detalle, enPdf, formulario, hojaFactura, impresa, lista } from "./paginas/facturas.js";
 import { flujo } from "./paginas/flujo.js";
 import { h } from "./paginas/html.js";
+import { paginaImpuestos } from "./paginas/impuestos.js";
 import { paginaManana } from "./paginas/manana.js";
 import { marco } from "./paginas/marco.js";
 import { bienvenida, miNegocio } from "./paginas/negocio.js";
 import { oficina, paginaTareas } from "./paginas/oficina.js";
+import { elegirOficio, listaServicios, paginaMensajes, revisarPaquete } from "./paginas/servicios.js";
 import { paginaTrabajo } from "./paginas/trabajo.js";
+import { OFICIOS } from "./paquetes.js";
 import { personalizarTextos } from "./personalizar.js";
 import { AVISOS, TEXTOS, recordatorio } from "./textos.js";
 
@@ -53,6 +61,8 @@ const archivoPdf = (papel) => {
   if (!datos) throw new Aviso("no_encontrado", 404);
   return new Response(datos, { headers: { ...CABECERAS, "content-type": "application/pdf", "content-disposition": `attachment; filename="${papel.hoja.titulo.replaceAll(" ", "-")}.pdf"` } });
 };
+const archivoExcel = (datos, nombre) =>
+  new Response(datos, { headers: { ...CABECERAS, "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "content-disposition": `attachment; filename="${nombre}.xlsx"` } });
 const ir = (destino) => new Response(null, { status: 303, headers: { ...CABECERAS, location: destino } });
 const conAviso = (ruta, clave, valor) => {
   const [camino, ancla] = ruta.split("#");
@@ -143,7 +153,7 @@ async function ver(url, env, ownerId, negocio, idioma, tema, ctx) {
     return paginaHtml(marco({ ...base, aqui: "facturas", titulo: t.facturas, cuerpo }));
   }
   if (ruta === "/facturas/nueva") {
-    const cuerpo = formulario({ idioma, negocio, hoy, clientes: await listarClientes(db, ownerId), clave: crypto.randomUUID() });
+    const cuerpo = formulario({ idioma, negocio, hoy, clientes: await listarClientes(db, ownerId), servicios: await listarServicios(db, ownerId), clave: crypto.randomUUID() });
     return paginaHtml(marco({ ...base, aqui: "facturas", titulo: t.nuevaFactura, cuerpo }));
   }
   if (ruta === "/estimados") {
@@ -151,14 +161,41 @@ async function ver(url, env, ownerId, negocio, idioma, tema, ctx) {
     return paginaHtml(marco({ ...base, aqui: "facturas", titulo: t.estimado.titulo, cuerpo }));
   }
   if (ruta === "/estimados/nuevo") {
-    const cuerpo = formulario({ tipo: "estimado", idioma, negocio, hoy, clientes: await listarClientes(db, ownerId), clave: crypto.randomUUID() });
+    const cuerpo = formulario({ tipo: "estimado", idioma, negocio, hoy, clientes: await listarClientes(db, ownerId), servicios: await listarServicios(db, ownerId), clave: crypto.randomUUID() });
     return paginaHtml(marco({ ...base, aqui: "facturas", titulo: t.estimado.nuevo, cuerpo }));
   }
   if (ruta === "/flujo") {
     const cuentas = await listarCuentas(db, ownerId);
     const p = proyectar({ hoy, saldo: await saldoDeHoy(db, ownerId, negocio), facturas: await listarFacturas(db, ownerId, hoy), cuentas });
     const { length: propuestas } = await leerPropuestas(db, ownerId);
-    return paginaHtml(marco({ ...base, aqui: "flujo", titulo: t.flujo, cuerpo: flujo({ idioma, propuestas, negocio, p, cuentas, hoy, clave: crypto.randomUUID() }) }));
+    return paginaHtml(marco({ ...base, aqui: "flujo", titulo: t.flujo, cuerpo: flujo({ idioma, propuestas, negocio, p, cuentas, hoy, ayudantes: await listarAyudantes(db, ownerId, hoy.slice(0, 4)), clave: crypto.randomUUID() }) }));
+  }
+  if (["/impuestos", "/impuestos/archivo", "/ayudantes"].includes(ruta)) {
+    const anios = await aniosConDatos(db, ownerId, hoy);
+    const pedido = url.searchParams.get("anio");
+    const anio = anios.includes(pedido) ? pedido : anios[0];
+    if (ruta === "/impuestos/archivo") {
+      const lengua = ["es", "en"].find((x) => x === url.searchParams.get("lang")) ?? idioma;
+      return archivoExcel(excelDelAnio(await juntarAnio(db, ownerId, anio, hoy), { idioma: lengua, negocio, hoy }), `${TEXTOS[lengua].contador.archivo}-${anio}`);
+    }
+    const clave = crypto.randomUUID();
+    if (ruta === "/ayudantes") {
+      const cuerpo = paginaAyudantes({ idioma, ayudantes: await listarAyudantes(db, ownerId, anio), cuentas: await listarCuentas(db, ownerId), hoy, anio, anios, clave });
+      return paginaHtml(marco({ ...base, aqui: "flujo", titulo: t.ayudante.titulo, cuerpo }));
+    }
+    const cuerpo = paginaImpuestos({ idioma, i: await mirarImpuestos(db, ownerId), hoy, anios, clave });
+    return paginaHtml(marco({ ...base, aqui: "flujo", titulo: t.impuestos.menu, cuerpo }));
+  }
+  if (ruta === "/servicios") {
+    const servicios = await listarServicios(db, ownerId);
+    const [oficio, nuevo, que] = ["oficio", "nuevo", "ver"].map((x) => url.searchParams.get(x));
+    const cuerpo = OFICIOS.includes(oficio) ? revisarPaquete({ idioma, oficio, nuevo: nuevo === "1" })
+      : que === "oficios" || (!servicios.length && que !== "lista") ? elegirOficio({ idioma, nuevo: nuevo === "1" }) : listaServicios({ idioma, servicios });
+    return paginaHtml(marco({ ...base, aqui: "negocio", titulo: t.servicio.titulo, cuerpo }));
+  }
+  if (ruta === "/mensajes") {
+    const cuerpo = paginaMensajes({ idioma, negocio, mensajes: await listarMensajes(db, ownerId), clientes: await listarClientes(db, ownerId), para: idDe(url.searchParams.get("para")) });
+    return paginaHtml(marco({ ...base, aqui: "negocio", titulo: t.mensaje.titulo, cuerpo }));
   }
   if (ruta === "/negocio") {
     const cuerpo = miNegocio({ idioma, negocio, clave: await estadoDeClave(env, db, ownerId), logo: await leerLogo(db, ownerId) });
@@ -200,7 +237,7 @@ async function ver(url, env, ownerId, negocio, idioma, tema, ctx) {
     const mostrar = (cuerpo) => paginaHtml(marco({ ...base, aqui: "facturas", titulo: `${e.codigo} · ${e.cliente}`, cuerpo }));
     if (parte === "/editar") {
       if (!SE_EDITA.persona.includes(e.estado)) throw new Aviso("estimado_cerrado", 409);
-      return mostrar(formulario({ tipo, idioma, negocio, hoy, clientes: await listarClientes(db, ownerId), datos: datosDe(e), previo: { id: e.estimado_id, version: e.version } }));
+      return mostrar(formulario({ tipo, idioma, negocio, hoy, clientes: await listarClientes(db, ownerId), servicios: await listarServicios(db, ownerId), datos: datosDe(e), previo: { id: e.estimado_id, version: e.version } }));
     }
     if (!parte) return mostrar(detalleEstimado({ idioma, negocio, e }));
     if (!sePuedeVer(e)) throw new Aviso("no_encontrado", 404);
@@ -211,7 +248,7 @@ async function ver(url, env, ownerId, negocio, idioma, tema, ctx) {
   const titulo = `${f.codigo} · ${f.cliente}`;
   if (parte === "/editar") {
     if (f.estado !== "borrador") throw new Aviso("ya_aprobada", 409);
-    const cuerpo = formulario({ idioma, negocio, hoy, clientes: await listarClientes(db, ownerId), datos: datosDe(f), previo: { id: f.factura_id, version: f.version } });
+    const cuerpo = formulario({ idioma, negocio, hoy, clientes: await listarClientes(db, ownerId), servicios: await listarServicios(db, ownerId), datos: datosDe(f), previo: { id: f.factura_id, version: f.version } });
     return paginaHtml(marco({ ...base, aqui: "facturas", titulo, cuerpo }));
   }
   if (parte) {
@@ -219,7 +256,9 @@ async function ver(url, env, ownerId, negocio, idioma, tema, ctx) {
     const papel = { idioma, negocio, logo: await leerLogo(db, ownerId), hoja: hojaFactura(f) };
     return parte === "/pdf" ? archivoPdf(papel) : paginaHtml(marco({ ...base, aqui: "facturas", titulo, cuerpo: impresa(papel) }));
   }
-  return paginaHtml(marco({ ...base, aqui: "facturas", titulo, cuerpo: detalle({ idioma, negocio, hoy, f, clave: crypto.randomUUID() }) }));
+  const reglas = await leerReglas(db, ownerId);
+  const pagos = f.pagos.map((p) => ({ ...p, parte: p.estado === "confirmado" ? parteDe({ ...p, impuesto_centavos: f.impuesto_centavos, total_centavos: f.total_centavos }, reglas) : 0 }));
+  return paginaHtml(marco({ ...base, aqui: "facturas", titulo, cuerpo: detalle({ idioma, negocio, hoy, f: { ...f, pagos }, clave: crypto.randomUUID() }) }));
 }
 
 // Each action returns where to go next and which confirmation to show.
@@ -242,7 +281,8 @@ async function hacer(ruta, d, env, ownerId, negocio) {
   }
   if (ruta === "/negocio/guardar") {
     await guardarNegocio(db, ownerId, objeto(), () => (negocio?.es_ejemplo ? quitarEjemplos(db, ownerId) : null));
-    return [negocio && !negocio.es_ejemplo ? "/negocio" : "/", "negocio"];
+    // A new office picks its trade next, and can say "not now".
+    return [negocio && !negocio.es_ejemplo ? "/negocio" : "/servicios?nuevo=1", "negocio"];
   }
   if (ruta === "/restaurar") {
     const archivo = d.get("archivo");
@@ -391,6 +431,49 @@ async function hacer(ruta, d, env, ownerId, negocio) {
     case "/cuenta/quitar":
       await quitarCuenta(db, ownerId, id("cuenta"));
       return ["/flujo", "cuenta_quitada"];
+    case "/impuestos/regla":
+      await guardarRegla(db, ownerId, { porcentaje: uno("porcentaje"), desde: uno("desde") }, hoy, negocio.es_ejemplo);
+      return ["/impuestos", /^0*(\.0*)?$/.test(uno("porcentaje")) ? "apartado_fin" : "apartado_regla"];
+    case "/impuestos/apartar":
+      await anotarApartado(db, ownerId, objeto(), hoy, { clave: uno("clave") || null, ejemplo: negocio.es_ejemplo });
+      return ["/impuestos", "apartado"];
+    case "/impuestos/pagar":
+      await anotarImpuesto(db, ownerId, objeto(), hoy, { clave: uno("clave") || null, ejemplo: negocio.es_ejemplo });
+      return ["/impuestos", "apartado_impuesto"];
+    case "/impuestos/quitar":
+      await quitarApartado(db, ownerId, id("apartado"));
+      return ["/impuestos", "apartado_quitado"];
+    case "/ayudantes/pagar":
+      await pagarAyudante(db, ownerId, objeto(), hoy, { clave: uno("clave") || null, ejemplo: negocio.es_ejemplo });
+      return ["/ayudantes", "ayudante"];
+    case "/ayudantes/quitar":
+      await quitarPagoAyudante(db, ownerId, id("cuenta"), uno("vence"));
+      return [`/ayudantes?anio=${id("anio")}`, "ayudante_quitado"];
+    case "/ayudantes/w9":
+      await marcarW9(db, ownerId, id("ayudante"), uno("tiene") === "1");
+      return [`/ayudantes?anio=${id("anio")}`, "ayudante_w9"];
+    case "/ayudantes/enlazar":
+      await enlazarCuenta(db, ownerId, id("cuenta"), uno("nombre"), negocio.es_ejemplo);
+      return ["/ayudantes", "ayudante_enlazado"];
+    case "/servicios/paquete": {
+      const elegidos = d.getAll("lleva").map((n) => ({ n: Number(n), precio: uno(`precio${n}`) }));
+      await ponerPaquete(db, ownerId, uno("oficio"), elegidos, negocio.es_ejemplo);
+      return [uno("nuevo") ? "/" : "/servicios", "paquete"];
+    }
+    case "/servicios/agregar":
+      await agregarServicio(db, ownerId, objeto(), negocio.es_ejemplo);
+      return ["/servicios", "servicios"];
+    case "/servicios/guardar": {
+      const [es, en, precio] = ["es", "en", "precio"].map((n) => d.getAll(n).map(String));
+      await guardarServicios(db, ownerId, d.getAll("servicio").map((x, i) => ({ id: idDe(x), es: es[i], en: en[i], precio: precio[i] })), negocio.es_ejemplo);
+      return ["/servicios", "servicios"];
+    }
+    case "/servicios/quitar":
+      await quitarServicio(db, ownerId, id("quitar"));
+      return ["/servicios?ver=lista", "servicio_quitado"];
+    case "/mensajes/guardar":
+      await guardarMensaje(db, ownerId, id("mensaje"), objeto());
+      return [id("para") ? `/mensajes?para=${id("para")}` : "/mensajes", "mensaje"];
     default:
       throw new Aviso("no_encontrado", 404);
   }
@@ -408,7 +491,7 @@ async function explicar(error, { url, d, env, db, ownerId, negocio, idioma, tema
     if (d && status === 400 && ["/facturas/nueva", "/factura/editar", "/estimados/nuevo", "/estimado/editar"].includes(ruta)) {
       const tipo = ruta.startsWith("/estimado") ? "estimado" : "factura";
       const previo = ruta.endsWith("/editar") ? { id: idDe(d.get(tipo)), version: idDe(d.get("version")) } : null;
-      return mostrar(formulario({ tipo, idioma, negocio, hoy: hoyEn(negocio.zona), clientes: await listarClientes(db, ownerId), datos: datosDocumento(d), previo, clave: String(d.get("clave") ?? "") }));
+      return mostrar(formulario({ tipo, idioma, negocio, hoy: hoyEn(negocio.zona), clientes: await listarClientes(db, ownerId), servicios: await listarServicios(db, ownerId), datos: datosDocumento(d), previo, clave: String(d.get("clave") ?? "") }));
     }
     if (d && negocio && ruta === "/marca/enlace") {
       return mostrar(miNegocio({ idioma, negocio, clave: await estadoDeClave(env, db, ownerId), logo: await leerLogo(db, ownerId), enlace: String(d.get("enlace") ?? "") }));
@@ -422,7 +505,7 @@ async function explicar(error, { url, d, env, db, ownerId, negocio, idioma, tema
     console.error("Error al explicar", otro?.message);
   }
   const [factura, estimado] = ["factura", "estimado"].map((n) => idDe(d?.get(n)));
-  const destino = d?.has("propuesta") ? "/?area=cuentas" : factura ? `/factura/${factura}` : estimado ? `/estimado/${estimado}` : ruta.startsWith("/marca") ? "/negocio#marca" : ruta.startsWith("/cuenta") || ruta === "/saldo" ? "/flujo" : ruta.startsWith("/actualizar") ? "/actualizar" : ruta.startsWith("/clave") ? "/clave" : ruta.startsWith("/manana") ? "/manana" : "/";
+  const destino = d?.has("propuesta") ? "/?area=cuentas" : factura ? `/factura/${factura}` : estimado ? `/estimado/${estimado}` : ruta.startsWith("/marca") ? "/negocio#marca" : ruta.startsWith("/cuenta") || ruta === "/saldo" ? "/flujo" : ruta.startsWith("/actualizar") ? "/actualizar" : ruta.startsWith("/clave") ? "/clave" : /^\/(manana|impuestos|ayudantes|servicios|mensajes)/.exec(ruta)?.[0] ?? "/";
   return mostrar(h`<p style="margin-top:1.5rem"><a class="boton" href="${destino}">${t.volver}</a></p>`);
 }
 
