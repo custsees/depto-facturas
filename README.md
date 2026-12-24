@@ -22,7 +22,7 @@ One page shows a 3D finance office with five areas around Nora, who coordinates 
 
 **Tu día** says what to do today: bills about to be due, overdue invoices without a reminder, accepted estimates without an invoice, missing deposits, and days when money runs short. Everything that waits for a decision appears under **Necesita tu decisión**. One backup file holds everything and restores into an empty office. The page can be white or black.
 
-**Tu mensaje de la mañana** (`/manana`) has the same facts as **Tu día**, in a few lines. A site can't wake up by itself, so the schedule is a scheduled task in the owner's ChatGPT, or an [automation of the site](https://help.openai.com/en/articles/20001339): the page gives the line that creates it, and says whether today's message was picked up.
+**Tu mensaje de la mañana** (`/manana`) has the same facts as **Tu día**, in a few lines. A site can't wake up by itself, so the schedule is a scheduled task in the owner's ChatGPT, or an [automation of the site](https://help.openai.com/en/articles/20001339): the page gives the request that creates it, to copy and paste, and says whether today's message was picked up.
 
 ## Questions and tasks
 

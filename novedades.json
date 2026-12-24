@@ -19,7 +19,7 @@
         { "nombre": "Novedades, en palabras sencillas", "mejora": "Ves qué puedes agregar a tu oficina y cómo se usa lo que ya tienes.", "uso": "En Mi negocio, toca Ver qué hay de nuevo.", "ruta": "/actualizar", "area": "negocio" },
         { "nombre": "Dilo con tu voz", "mejora": "Pides una factura o anotas un cobro sin escribir, por ejemplo desde el carro estacionado.", "uso": "En Oficina, toca el micrófono y habla. Necesita tu clave de OpenAI.", "ruta": "/", "area": "nora" },
         { "nombre": "Toma una foto", "mejora": "Una cuenta, un recibo o tus notas de un trabajo se convierten en un borrador que tú apruebas.", "uso": "En Oficina, toca la cámara. Necesita tu clave de OpenAI, o manda la foto en ChatGPT.", "ruta": "/", "area": "cuentas" },
-        { "nombre": "Tu mensaje de la mañana", "mejora": "Empiezas el día sabiendo quién te debe, qué hay que pagar y qué espera por ti.", "uso": "Elige la hora y copia la frase que crea el horario en ChatGPT.", "ruta": "/manana", "area": "nora" }
+        { "nombre": "Tu mensaje de la mañana", "mejora": "Empiezas el día sabiendo quién te debe, qué hay que pagar y qué espera por ti.", "uso": "En Oficina, toca Recíbelo cada mañana y sigue dos pasos.", "ruta": "/manana", "area": "nora" }
       ]
     },
     "en": {
@@ -37,7 +37,7 @@
         { "nombre": "What's new, in plain words", "mejora": "You see what you can add to your office and how to use what you already have.", "uso": "Under My business, tap See what's new.", "ruta": "/actualizar", "area": "negocio" },
         { "nombre": "Say it with your voice", "mejora": "You ask for an invoice or note a payment without typing, for example from your parked car.", "uso": "In Office, tap the microphone and talk. It needs your OpenAI key.", "ruta": "/", "area": "nora" },
         { "nombre": "Take a photo", "mejora": "A bill, a receipt or your notes about a job become a draft that you approve.", "uso": "In Office, tap the camera. It needs your OpenAI key, or send the photo in ChatGPT.", "ruta": "/", "area": "cuentas" },
-        { "nombre": "Your morning message", "mejora": "You start the day knowing who owes you, what has to be paid and what waits for you.", "uso": "Choose the time and copy the line that creates the schedule in ChatGPT.", "ruta": "/manana", "area": "nora" }
+        { "nombre": "Your morning message", "mejora": "You start the day knowing who owes you, what has to be paid and what waits for you.", "uso": "In Office, tap Get it every morning and follow two steps.", "ruta": "/manana", "area": "nora" }
       ]
     }
   },

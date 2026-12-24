@@ -1,13 +1,13 @@
 // The guide to connect the owner's OpenAI key: four steps, a real test, and what to do once it works.
 import { AVISOS, TEXTOS } from "../textos.js";
 import { forma, h } from "./html.js";
+import { copiable, paso } from "./pasos.js";
 
 const PAGINAS = {
   saldo: "https://platform.openai.com/settings/organization/billing/overview", claves: "https://platform.openai.com/api-keys",
   sitios: "https://chatgpt.com/sites", uso: "https://platform.openai.com/usage",
 };
 const afuera = (cual, texto) => h`<a class="boton claro" href="${PAGINAS[cual]}" target="_blank" rel="noopener">${texto}</a>`;
-const copiable = (texto, t) => h`<div class="frase copiable"><code>${texto}</code><button class="claro" type="button" data-copiar="${texto}" data-listo="${t.copiado}">${t.copiar}</button></div>`;
 const probar = (texto, c) => forma("/clave/probar", {}, h`<button data-espera="${c.probando}">${texto}</button>`);
 
 // One line about the key, for Mi negocio.
@@ -15,8 +15,6 @@ export const resumenClave = (k, idioma) => {
   const c = TEXTOS[idioma].clave;
   return h`<p>${c.estados[k.estado][0]}</p><a class="boton claro" href="/clave">${k.estado === "falta" ? TEXTOS[idioma].conectar : c.ver}</a>`;
 };
-
-const paso = (n, [titulo, texto], cuerpo) => h`<li class="tarjeta paso-clave" id="paso${n}"><b class="numero" aria-hidden="true">${n}</b><div class="pila"><h3>${titulo}</h3><p>${texto}</p>${cuerpo}</div></li>`;
 
 function pasos({ t, c, direccion, estado }) {
   return h`<ol class="guia-clave">

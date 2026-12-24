@@ -5,6 +5,7 @@ import { AREAS } from "../oficina.js";
 import { TEXTOS, fecha } from "../textos.js";
 import { forma, h } from "./html.js";
 import { dibujo } from "./oficina.js";
+import { abrirChat, copiarPedido, paso } from "./pasos.js";
 
 const GRUPOS = ["nora", ...AREAS, "negocio"];
 
@@ -62,12 +63,8 @@ function masOpciones(a, hayAlgo, idioma, t) {
 // Three steps on a page of their own, each with one button.
 function poner(a, idioma, t) {
   const c = TEXTOS[idioma];
-  const frase = t.frase(a.ultima);
-  const paso = (n, titulo, texto, boton) => h`<li class="tarjeta paso-clave"><b class="numero" aria-hidden="true">${n}</b><div class="pila"><h2>${titulo}</h2><p>${texto}</p>${boton}</div></li>`;
   return h`<p class="volver-atras"><a href="/actualizar">← ${t.volver}</a></p><div class="cabeza banda"><div><h1>${t.ponerlo}</h1><p class="suave">${t.ponerloTexto}</p></div></div>
-<ol class="guia-clave corta-clave">${paso(1, ...t.pasos[0], h`<p><a class="boton" href="/copia" download>${c.descargar}</a></p>`)}
-${paso(2, ...t.pasos[1], h`<p><button type="button" data-copiar="${frase}" data-listo="${c.copiado}">${t.copiarMensaje}</button></p><details><summary>${t.verMensaje}</summary><p class="frase"><code>${frase}</code></p></details>`)}
-${paso(3, ...t.pasos[2], h`<p><a class="boton" href="https://chatgpt.com" target="_blank" rel="noopener noreferrer">${t.abrirChat}</a></p>`)}</ol>
+<ol class="guia-clave corta-clave">${paso(1, t.pasos[0], h`<p><a class="boton" href="/copia" download>${c.descargar}</a></p>`)}${paso(2, t.pasos[1], copiarPedido(t.frase(a.ultima), c))}${paso(3, t.pasos[2], abrirChat(c))}</ol>
 <p class="corta-clave">${t.tranquilo}</p>`;
 }
 

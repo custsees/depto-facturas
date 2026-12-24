@@ -32,12 +32,12 @@ test("a new office gets a short message, without empty lines at the end", async 
 
 test("the owner chooses when, and copies a line that says it", async () => {
   await s.enviar("/negocio/guardar", NEGOCIO);
-  assert.match((await s.ver("/manana")).texto, /Todavía no ha llegado ninguno[\s\S]*de lunes a viernes a las 7:00 a\.\s?m\. \(hora de America\/Chicago\), usa ver_mensaje_manana/);
+  assert.match((await s.ver("/manana")).texto, /De lunes a viernes, a las 7:00[\s\S]*data-copiar="[^"]*de lunes a viernes a las 7:00 a\.\s?m\. \(hora de America\/Chicago\), usa ver_mensaje_manana[\s\S]*href="https:\/\/chatgpt\.com"/);
   assert.equal((await s.enviar("/manana/guardar", { hora: "06:30", dias: "diario" })).destino, "/manana?hecho=manana");
   assert.match((await s.ver("/manana")).texto, /todos los días a las 6:30 a\.\s?m\./);
   for (const mal of [{ hora: "25:00", dias: "diario" }, { hora: "07:00", dias: "nunca" }, {}]) assert.equal((await s.enviar("/manana/guardar", mal)).status, 400);
   await s.herramienta("ver_mensaje_manana");
-  assert.match((await s.ver("/manana")).texto, /ChatGPT recogió tu mensaje de hoy/);
+  assert.match((await s.ver("/manana")).texto, /ChatGPT ya recogió el de hoy[\s\S]*<summary>Cambiar la hora o ponerlo otra vez/);
   assert.deepEqual({ ...s.db.sqlite.prepare("SELECT hora, dias FROM manana").get() }, { hora: "06:30", dias: "diario" });
 });
 
