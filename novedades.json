@@ -13,7 +13,7 @@
         "Elige tu oficio y empieza con servicios, precios y mensajes: limpieza, construcción, comida, guardería, jardinería o belleza.",
         "Tu equipo y ChatGPT usan tus servicios y tus precios cuando preparan una factura."
       ],
-      "antes": "Había que recordar cuánto guardar.",
+      "antes": "30 días mostraba solo lo que entra y lo que sale.",
       "despues": "Cuánto apartar, y un archivo para tu contador.",
       "funciones": [
         { "nombre": "Aparta para tus impuestos", "mejora": "De cada pago que recibes ves cuánto guardar, y los impuestos no te toman por sorpresa.", "uso": "En 30 días, toca Impuestos y elige qué parte apartar.", "ruta": "/impuestos", "area": "pagos" },
@@ -32,7 +32,7 @@
         "Choose your trade and start with services, prices and messages: cleaning, construction, food, daycare, lawn care or beauty.",
         "Your team and ChatGPT use your services and your prices when they prepare an invoice."
       ],
-      "antes": "You had to remember how much to save.",
+      "antes": "30 days only showed money in and money out.",
       "despues": "How much to set aside, and a file for your accountant.",
       "funciones": [
         { "nombre": "Set money aside for taxes", "mejora": "For each payment you receive, you see how much to save, so taxes don't catch you by surprise.", "uso": "Under 30 days, tap Taxes and choose what part to set aside.", "ruta": "/impuestos", "area": "pagos" },
