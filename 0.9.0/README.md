@@ -1,21 +1,21 @@
 # 0.9.0
 
-## Tus versiones, tu voz, tus fotos y un mensaje cada mañana
+## Tu voz, tus fotos y un mensaje cada mañana
 
-**Antes:** La página solo mostraba la versión nueva.
+**Antes:** La página decía poco.
 
-![La página solo mostraba la versión nueva.](antes-es.webp)
+![La página decía poco.](antes-es.webp)
 
-**Ahora:** Lo que te falta y lo que ya tienes, función por función.
+**Ahora:** Qué puede hacer tu oficina, parte por parte.
 
-![Lo que te falta y lo que ya tienes, función por función.](despues-es.webp)
+![Qué puede hacer tu oficina, parte por parte.](despues-es.webp)
 
-## Your versions, your voice, your photos and a message every morning
+## Your voice, your photos and a message every morning
 
-**Before:** The page only showed the new version.
+**Before:** The page said little.
 
-![The page only showed the new version.](antes-en.webp)
+![The page said little.](antes-en.webp)
 
-**Now:** What you're missing and what you already have, feature by feature.
+**Now:** What your office can do, part by part.
 
-![What you're missing and what you already have, feature by feature.](despues-en.webp)
+![What your office can do, part by part.](despues-en.webp)
