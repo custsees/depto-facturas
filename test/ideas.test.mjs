@@ -48,7 +48,7 @@ test("an accepted estimate comes first, and its result counts the invoice and wh
   const { vistas: [x] } = await mirar();
   assert.deepEqual([x.tipo, x.n, x.monto, x.nombre], ["facturar", 1, 10_000, "Carlos Demo"]);
   const r = await s.enviar("/ideas/empezar", { tipo: "facturar" });
-  assert.equal(r.destino, "/ideas?idea=1&hecho=idea_empezada");
+  assert.equal(r.destino, "/ideas?idea=1&hecho=idea_empezada#idea-1");
   const antes = (await s.ver("/ideas?idea=1")).texto;
   assert.match(antes, /id="idea-1"[\s\S]*Todavía no hay cambios[\s\S]*<details open class="pasos-idea">[\s\S]*href="\/estimado\/1"/);
   await s.enviar("/estimado/facturar", { estimado: id, version: 3, aprobar: "1" });
@@ -207,7 +207,7 @@ test("an idea belongs to its owner, ends once, and travels in the copy", async (
 
 test("the example shows an idea under way, and it goes away with the example", async () => {
   const otro = crearSitio();
-  for (const [usuario, idioma, dice] of [["eva", "es", /te pagaron \$300 de \$780[\s\S]*Haz la factura[\s\S]*Para tu oficio: construcción/], ["leo", "en", /paid you \$300 of \$780[\s\S]*Invoice what they already accepted[\s\S]*For your trade: construction/]]) {
+  for (const [usuario, idioma, dice] of [["eva", "es", /Haz la factura[\s\S]*Para tu oficio: construcción[\s\S]*te pagaron \$300 de \$780/], ["leo", "en", /Invoice what they already accepted[\s\S]*For your trade: construction[\s\S]*paid you \$300 of \$780/]]) {
     await otro.enviar("/ejemplos", { idioma, zona: "America/Chicago" }, { usuario });
     assert.match((await otro.ver("/ideas", usuario)).texto, dice);
   }

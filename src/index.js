@@ -483,8 +483,10 @@ async function hacer(ruta, d, env, ownerId, negocio) {
     case "/servicios/quitar":
       await quitarServicio(db, ownerId, id("quitar"));
       return ["/servicios?ver=lista", "servicio_quitado"];
-    case "/ideas/empezar":
-      return [`/ideas?idea=${await empezarIdea(db, ownerId, negocio, uno("tipo"), hoy)}`, "idea_empezada"];
+    case "/ideas/empezar": {
+      const idea = await empezarIdea(db, ownerId, negocio, uno("tipo"), hoy);
+      return [`/ideas?idea=${idea}#idea-${idea}`, "idea_empezada"];
+    }
     case "/ideas/no":
       await descartarIdea(db, ownerId, negocio, uno("tipo"), hoy);
       return ["/ideas", "idea_no"];

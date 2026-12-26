@@ -91,10 +91,10 @@ export function paginaIdeas({ idioma, negocio, v, conClave, abierta, recien, cla
   const t = TEXTOS[idioma];
   const w = t.idea;
   return h`<div class="cabeza banda"><div><h1>${w.titulo}</h1><p>${w.texto}</p></div></div>
-${v.enCurso.length > 0 && h`<section class="pila">${rotulo("nora", w.haciendo)}<ul class="ideas-curso">${v.enCurso.map((x) => enCurso(x, { idioma, negocio, t, abierta: recien }))}</ul><p class="suave chica">${w.dicen}</p></section>`}
 <div class="ideas-partes"><section class="pila" id="numeros">${rotulo(v.vistas.length ? AREA[v.vistas[0].tipo] : "flujo", w.numeros)}
 ${v.vistas.length ? unaYMas(v.vistas, { titulo: (x) => w.tipos[x.tipo].titulo, cuerpo: (x) => cuerpoIdea(x, w), mas: w.mas }) : h`<p>${v.sinDatos ? w.sinDatos : w.nada}</p>`}</section>
 ${consejos(v, idioma, t)}</div>
+${v.enCurso.length > 0 && h`<section class="pila">${rotulo("nora", w.haciendo)}<ul class="ideas-curso">${v.enCurso.map((x) => enCurso(x, { idioma, negocio, t, abierta: recien }))}</ul><p class="suave chica">${w.dicen}</p></section>`}
 ${preguntar({ oficio: v.oficio, conClave, abierta, clave }, idioma, t)}
 <p class="suave chica pie-ideas">${w.noEs}</p>`;
 }

@@ -48,13 +48,13 @@ export const IDEAS = {
       seguimiento: {
         titulo: "Pregunta por tus estimados",
         vi: (x) => (x.n === 1 ? `${x.nombre} no ha contestado tu estimado de ${es(x.monto)}.` : `${x.n} clientes no han contestado sus estimados. Son ${es(x.monto)}.`),
-        haz: () => "Pregúntales si tienen dudas o quieren cambiar algo. Te dejo el mensaje listo.",
+        haz: (x) => `${x.n === 1 ? "Pregúntale si tiene dudas o quiere" : "Pregúntales si tienen dudas o quieren"} cambiar algo. Te dejo el mensaje listo.`,
         va: (r) => (r.n > 0 || r.no > 0) && `${r.n ? `${r.n === 1 ? "Uno dijo" : `${r.n} dijeron`} que sí: ${es(r.monto)}.` : ""}${r.n && r.no ? " " : ""}${r.no ? `${r.no === 1 ? "Uno dijo" : `${r.no} dijeron`} que no.` : ""}`,
       },
       volver: {
         titulo: "Escríbeles a los que no han vuelto",
         vi: (x) => (x.n === 1 ? `${x.nombre} te compró ${es(x.monto)} y no ha vuelto en ${x.dias} días.` : `${x.n} clientes que ya te pagaron no han vuelto en más de ${x.dias} días.`),
-        haz: () => "Salúdalos y pregunta si necesitan algo. Ya te conocen, así que es más fácil que con alguien nuevo.",
+        haz: (x) => `${x.n === 1 ? "Mándale un saludo y pregunta si necesita algo. Ya te conoce" : "Mándales un saludo y pregunta si necesitan algo. Ya te conocen"}, así que es más fácil que con alguien nuevo.`,
         va: (r) => r.n > 0 && `${r.de === 1 ? "Volvió a comprarte" : `${r.n} de ${r.de} ${r.n === 1 ? "volvió" : "volvieron"} a comprarte`}: ${es(r.monto)}.`,
       },
       repetir: {
