@@ -250,6 +250,10 @@ async function elegida(db, ownerId, negocio, tipo, hoy) {
 }
 
 export async function empezarIdea(db, ownerId, negocio, tipo, hoy = hoyEn(negocio.zona)) {
+  const enCurso = async () => (await db.prepare("SELECT idea_id FROM ideas WHERE owner_id = ? AND tipo = ? AND estado = 'haciendo'").bind(ownerId, tipo).first())?.idea_id;
+  // A second tap opens the one already under way.
+  const ya = await enCurso();
+  if (ya) return ya;
   const idea = await elegida(db, ownerId, negocio, tipo, hoy);
   await db.batch([
     escribir(db, ownerId, negocio, { ...idea, estado: "haciendo" }, hoy, new Date().toISOString()),
@@ -257,7 +261,7 @@ export async function empezarIdea(db, ownerId, negocio, tipo, hoy = hoyEn(negoci
   ]);
   // The reminders are prepared right away, and each one still waits for the owner's approval.
   if (tipo === "cobrar") for (const id of idea.de) await guardarRecordatorio(db, ownerId, id, recordatorio(await leerFactura(db, ownerId, id, hoy), negocio, hoy), "persona");
-  return (await db.prepare("SELECT idea_id FROM ideas WHERE owner_id = ? AND tipo = ? AND estado = 'haciendo'").bind(ownerId, tipo).first())?.idea_id;
+  return enCurso();
 }
 
 export async function descartarIdea(db, ownerId, negocio, tipo, hoy = hoyEn(negocio.zona)) {

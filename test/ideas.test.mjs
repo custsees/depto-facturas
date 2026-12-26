@@ -68,9 +68,10 @@ test("overdue invoices: doing it writes the reminders, which still wait for the 
   assert.match(mensajes[1].texto, /^Hello, Rosa Demo/);
   await s.enviar("/pago/registrar", { factura: a, importe: "60", fecha: HOY });
   assert.match((await s.ver("/ideas")).texto, /Desde que empezaste te pagaron \$60 de \$150\./);
-  // Twice doesn't start it again.
-  assert.equal((await s.enviar("/ideas/empezar", { tipo: "cobrar" })).status, 409);
+  // A second tap opens the same one.
+  assert.equal((await s.enviar("/ideas/empezar", { tipo: "cobrar" })).destino, "/ideas?idea=1&hecho=idea_empezada#idea-1");
   assert.equal(uno("SELECT COUNT(*) AS n FROM ideas").n, 1);
+  assert.equal(uno("SELECT COUNT(*) AS n FROM recordatorios").n, 2);
 });
 
 test("a quiet estimate gets a message in the customer's language", async () => {
