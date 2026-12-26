@@ -4,11 +4,12 @@ import { tablasPropias } from "../personalizar.js";
 import { Aviso } from "./comun.js";
 import { esLogo } from "./marca.js";
 import { revisarEnlace } from "./negocio.js";
+import { esFuente } from "./tareas.js";
 
 const FORMATO = "depto-facturas";
 const COLUMNAS = {
   ...tablasPropias(),
-  negocio: ["nombre", "idioma", "zona", "dias_pago", "formas_pago", "impuesto_pb", "primer_numero", "saldo_centavos", "saldo_fecha", "saldo_en", "permiso", "es_ejemplo", "enlace_pago"],
+  negocio: ["nombre", "idioma", "zona", "dias_pago", "formas_pago", "impuesto_pb", "primer_numero", "saldo_centavos", "saldo_fecha", "saldo_en", "permiso", "es_ejemplo", "enlace_pago", "oficio"],
   clientes: ["cliente_id", "clave", "nombre", "idioma", "telefono", "correo", "es_ejemplo"],
   facturas: ["factura_id", "numero", "cliente_id", "emision", "vence", "impuesto_pb", "subtotal_centavos", "impuesto_centavos", "total_centavos", "nota", "estado", "version", "creado_por", "creado", "clave", "es_ejemplo", "deposito_centavos"],
   partidas: ["factura_id", "linea", "descripcion", "cantidad_centesimas", "precio_centavos", "importe_centavos"],
@@ -17,7 +18,7 @@ const COLUMNAS = {
   cuentas: ["cuenta_id", "nombre", "vence", "dia", "importe_centavos", "repite", "estado", "clave", "es_ejemplo", "ayudante_id"],
   cuentas_pagadas: ["cuenta_id", "vence", "fecha", "importe_centavos", "creado", "metodo"],
   actividad: ["actividad_id", "cuando", "quien", "accion", "factura_id", "antes", "despues", "es_ejemplo"],
-  tareas: ["tarea_id", "area", "texto", "estado", "via", "respuesta", "problema", "falta_permiso", "guardados", "creado", "terminado", "clave", "es_ejemplo", "medio"],
+  tareas: ["tarea_id", "area", "texto", "estado", "via", "respuesta", "problema", "falta_permiso", "guardados", "creado", "terminado", "clave", "es_ejemplo", "medio", "fuentes"],
   estimados: ["estimado_id", "numero", "cliente_id", "emision", "vence", "impuesto_pb", "subtotal_centavos", "impuesto_centavos", "total_centavos", "deposito_centavos", "nota", "estado", "version", "factura_id", "creado_por", "creado", "clave", "es_ejemplo"],
   partidas_estimado: ["estimado_id", "linea", "descripcion", "cantidad_centesimas", "precio_centavos", "importe_centavos"],
   logos: ["tipo", "datos"],
@@ -27,13 +28,14 @@ const COLUMNAS = {
   ayudantes: ["ayudante_id", "clave", "nombre", "w9", "es_ejemplo"],
   servicios: ["servicio_id", "clave", "es", "en", "precio_centavos", "es_ejemplo"],
   mensajes: ["mensaje_id", "clave", "titulo_es", "titulo_en", "es", "en", "es_ejemplo"],
+  ideas: ["idea_id", "tipo", "de", "antes", "fecha", "cuando", "estado", "es_ejemplo"],
 };
 // Copies made before a table or a column existed don't have it.
 const TABLAS_NUEVAS = [
-  "tareas", "estimados", "partidas_estimado", "logos", "cuentas_propuestas", "reglas_apartado", "apartados", "ayudantes", "servicios", "mensajes", ...Object.keys(tablasPropias()),
+  "tareas", "estimados", "partidas_estimado", "logos", "cuentas_propuestas", "reglas_apartado", "apartados", "ayudantes", "servicios", "mensajes", "ideas", ...Object.keys(tablasPropias()),
 ];
 const COLUMNAS_NUEVAS = {
-  negocio: { enlace_pago: "" }, facturas: { deposito_centavos: 0 }, tareas: { medio: "" },
+  negocio: { enlace_pago: "", oficio: "" }, facturas: { deposito_centavos: 0 }, tareas: { medio: "", fuentes: "[]" },
   cuentas: { ayudante_id: null }, cuentas_pagadas: { metodo: "" }, cuentas_propuestas: { ayudante: "" },
 };
 const TABLAS = Object.keys(COLUMNAS);
@@ -67,9 +69,16 @@ function revisar(copia) {
   } catch {
     throw malo();
   }
-  for (const { guardados } of copia.tablas.tareas) {
+  for (const { guardados, fuentes } of copia.tablas.tareas) {
     try {
-      if (!JSON.parse(guardados).every((g) => Number.isInteger(g.factura_id ?? g.estimado_id))) throw malo();
+      if (!JSON.parse(guardados).every((g) => Number.isInteger(g.factura_id ?? g.estimado_id)) || !JSON.parse(fuentes).every(esFuente)) throw malo();
+    } catch {
+      throw malo();
+    }
+  }
+  for (const { de, tipo } of copia.tablas.ideas) {
+    try {
+      if (typeof tipo !== "string" || !JSON.parse(de).every(Number.isInteger)) throw malo();
     } catch {
       throw malo();
     }

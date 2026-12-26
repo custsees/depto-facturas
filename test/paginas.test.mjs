@@ -46,7 +46,7 @@ test("another website cannot send the forms", async () => {
 test("examples load once, and starting for real removes all of them and only them", async () => {
   assert.equal((await s.enviar("/ejemplos", { idioma: "es", zona: "America/Chicago" })).status, 303);
   assert.equal((await s.enviar("/ejemplos", {})).status, 409);
-  for (const ruta of ["/", "/facturas?ver=todas", "/facturas/nueva", "/flujo", "/negocio", "/empezar", "/factura/2", "/factura/2/imprimir", "/factura/6/editar"]) {
+  for (const ruta of ["/", "/facturas?ver=todas", "/facturas/nueva", "/flujo", "/negocio", "/empezar", "/factura/2", "/factura/2/imprimir", "/factura/7/editar"]) {
     assert.equal((await s.ver(ruta)).status, 200, ruta);
   }
   const real = await aprobada();
@@ -62,7 +62,7 @@ test("a mistake in the questions keeps the answers and the examples", async () =
   const r = await empezar({ nombre: "Mi taller", dias_pago: "mucho" });
   assert.equal(r.status, 400);
   assert.match(r.texto, /value="Mi taller"/);
-  assert.equal(uno("SELECT COUNT(*) AS n FROM facturas").n, 6);
+  assert.equal(uno("SELECT COUNT(*) AS n FROM facturas").n, 7);
 });
 
 test("totals are exact, and a mistake keeps what was typed", async () => {

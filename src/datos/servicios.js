@@ -50,7 +50,8 @@ export async function ponerPaquete(db, ownerId, oficio, elegidos, ejemplo = 0) {
         )
         .bind(ownerId, `${oficio}-${i}`, titulo, title, es, en, ejemplo)),
     // The activity line needs a change just before it, and the last message can already be there.
-    db.prepare("UPDATE negocio SET nombre = nombre WHERE owner_id = ?").bind(ownerId),
+    // It also remembers the first trade, for the tips.
+    db.prepare("UPDATE negocio SET oficio = CASE oficio WHEN '' THEN ? ELSE oficio END WHERE owner_id = ?").bind(oficio, ownerId),
     anotar(db, ownerId, { quien: "persona", accion: "servicio_paquete", ejemplo }),
   ]);
 }

@@ -9,6 +9,7 @@ import { aprobarEstimado, crearEstimado, editarEstimado, facturarEstimado, leerE
 import { anularFactura, aprobarFactura, crearBorrador, descartarFactura, editarBorrador, leerFactura, listarClientes, listarFacturas } from "./datos/facturas.js";
 import { agregarCuenta, listarCuentas, pagarCuenta, proyectar, quitarCuenta, saldoDeHoy } from "./datos/flujo.js";
 import { anotarApartado, anotarImpuesto, guardarRegla, leerReglas, mirarImpuestos, parteDe, quitarApartado } from "./datos/impuestos.js";
+import { descartarIdea, empezarIdea, guardarOficio, mirarIdeas, terminarIdea } from "./datos/ideas.js";
 import { guardarManana, leerManana } from "./datos/manana.js";
 import { MAX_LOGO, guardarLogo, leerLogo, quitarLogo } from "./datos/marca.js";
 import { PERMISOS, cambiarIdioma, cambiarPermiso, guardarEnlace, guardarNegocio, guardarSaldo, leerNegocio } from "./datos/negocio.js";
@@ -31,6 +32,7 @@ import { detalleEstimado, hojaEstimado, listaEstimados, sePuedeVer } from "./pag
 import { datosDe, detalle, enPdf, formulario, hojaFactura, impresa, lista } from "./paginas/facturas.js";
 import { flujo } from "./paginas/flujo.js";
 import { h } from "./paginas/html.js";
+import { paginaIdeas } from "./paginas/ideas.js";
 import { paginaImpuestos } from "./paginas/impuestos.js";
 import { paginaManana } from "./paginas/manana.js";
 import { marco } from "./paginas/marco.js";
@@ -68,6 +70,8 @@ const conAviso = (ruta, clave, valor) => {
   const [camino, ancla] = ruta.split("#");
   return `${camino}${camino.includes("?") ? "&" : "?"}${clave}=${valor}${ancla ? `#${ancla}` : ""}`;
 };
+// Back to where the person asked, with the answer open.
+const conTarea = (destino, tarea) => `${conAviso(destino, "tarea", tarea)}${destino.startsWith("/ideas") ? "#preguntar" : ""}`;
 // Only addresses inside this site: "//otro.com" and "https://..." go to the home page instead.
 const rutaPropia = (ruta) => (/^\/(?![/\\])[\w/?=&-]*$/.test(ruta ?? "") ? ruta : "/");
 const idDe = (valor) => (/^\d{1,9}$/.test(String(valor)) ? Number(valor) : 0);
@@ -214,6 +218,14 @@ async function ver(url, env, ownerId, negocio, idioma, tema, ctx) {
     a = await leerActualizacion(db, ownerId);
     return paginaHtml(marco({ ...base, aqui: "negocio", titulo: t.version.seccion, cuerpo: paginaActualizar({ idioma, a, ver: url.searchParams.get("ver") }) }));
   }
+  if (ruta === "/ideas") {
+    const pedida = idDe(url.searchParams.get("tarea"));
+    const abierta = pedida ? explicadas(await leerTareas(db, ownerId), negocio).find((x) => x.tarea_id === pedida) : null;
+    const cuerpo = paginaIdeas({
+      idioma, negocio, abierta, v: await mirarIdeas(db, ownerId, negocio, hoy), conClave: Boolean(claveDe(env)), recien: idDe(url.searchParams.get("idea")), clave: crypto.randomUUID(),
+    });
+    return paginaHtml(marco({ ...base, aqui: "inicio", titulo: t.idea.titulo, cuerpo }));
+  }
   if (ruta === "/manana") {
     const m = await leerManana(db, ownerId);
     const cuerpo = paginaManana({ idioma, negocio, m, va: comoVa(m, negocio.zona), mensaje: await mensajeDeManana(db, ownerId, negocio) });
@@ -310,14 +322,14 @@ async function hacer(ruta, d, env, ownerId, negocio) {
       const id = await preguntar(env, db, ownerId, negocio, {
         texto: uno("texto"), cual: uno("rapida"), area: uno("area"), clave: uno("clave") || null, foto: archivo("foto"), voz: archivo("voz"),
       });
-      return [conAviso(volver("/"), "tarea", id)];
+      return [conTarea(volver("/"), id)];
     }
     case "/tarea/repetir": {
       const anterior = await leerTarea(db, ownerId, id("tarea"));
       await permitir(uno("permitir"));
       const nueva = await preguntar(env, db, ownerId, negocio, { texto: anterior.texto, area: anterior.area });
       const destino = volver("/");
-      return [destino.startsWith("/tareas") ? destino : conAviso(destino, "tarea", nueva)];
+      return [destino.startsWith("/tareas") ? destino : conTarea(destino, nueva)];
     }
     case "/tarea/quitar":
       await quitarTarea(db, ownerId, id("tarea"));
@@ -471,6 +483,17 @@ async function hacer(ruta, d, env, ownerId, negocio) {
     case "/servicios/quitar":
       await quitarServicio(db, ownerId, id("quitar"));
       return ["/servicios?ver=lista", "servicio_quitado"];
+    case "/ideas/empezar":
+      return [`/ideas?idea=${await empezarIdea(db, ownerId, negocio, uno("tipo"), hoy)}`, "idea_empezada"];
+    case "/ideas/no":
+      await descartarIdea(db, ownerId, negocio, uno("tipo"), hoy);
+      return ["/ideas", "idea_no"];
+    case "/ideas/terminar":
+      await terminarIdea(db, ownerId, negocio, id("idea"), uno("que"), hoy);
+      return ["/ideas", uno("que") === "no" ? "idea_no" : "idea_hecha"];
+    case "/ideas/oficio":
+      await guardarOficio(db, ownerId, negocio, uno("oficio"));
+      return ["/ideas#oficio", "oficio"];
     case "/mensajes/guardar":
       await guardarMensaje(db, ownerId, id("mensaje"), objeto());
       return [id("para") ? `/mensajes?para=${id("para")}` : "/mensajes", "mensaje"];
@@ -505,7 +528,7 @@ async function explicar(error, { url, d, env, db, ownerId, negocio, idioma, tema
     console.error("Error al explicar", otro?.message);
   }
   const [factura, estimado] = ["factura", "estimado"].map((n) => idDe(d?.get(n)));
-  const destino = d?.has("propuesta") ? "/?area=cuentas" : factura ? `/factura/${factura}` : estimado ? `/estimado/${estimado}` : ruta.startsWith("/marca") ? "/negocio#marca" : ruta.startsWith("/cuenta") || ruta === "/saldo" ? "/flujo" : ruta.startsWith("/actualizar") ? "/actualizar" : ruta.startsWith("/clave") ? "/clave" : /^\/(manana|impuestos|ayudantes|servicios|mensajes)/.exec(ruta)?.[0] ?? "/";
+  const destino = d?.has("propuesta") ? "/?area=cuentas" : factura ? `/factura/${factura}` : estimado ? `/estimado/${estimado}` : ruta.startsWith("/marca") ? "/negocio#marca" : ruta.startsWith("/cuenta") || ruta === "/saldo" ? "/flujo" : ruta.startsWith("/actualizar") ? "/actualizar" : ruta.startsWith("/clave") ? "/clave" : /^\/(ideas|manana|impuestos|ayudantes|servicios|mensajes)/.exec(ruta)?.[0] ?? "/";
   return mostrar(h`<p style="margin-top:1.5rem"><a class="boton" href="${destino}">${t.volver}</a></p>`);
 }
 

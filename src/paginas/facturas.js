@@ -100,7 +100,7 @@ export const enlaceWhatsapp = (telefono, texto) => {
 const asuntoDe = (f, negocio) => `${TEXTOS[f.cliente_idioma].factura} ${f.codigo} · ${negocio.nombre}`;
 
 // WhatsApp, email or copy: the person always sends it.
-const botonesDeEnvio = (d, texto, asunto, t) =>
+export const botonesDeEnvio = (d, texto, asunto, t) =>
   h`${d.telefono && h`<a class="boton" target="_blank" rel="noreferrer" href="${enlaceWhatsapp(d.telefono, texto)}">${t.porWhatsapp}</a>`}${d.correo && h`<a class="boton" href="mailto:${encodeURIComponent(d.correo).replace("%40", "@")}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(texto)}">${t.porCorreo}</a>`}<button class="claro" type="button" data-copiar="${texto}" data-listo="${t.copiado}">${t.copiar}</button>`;
 
 export const enviarDocumento = ({ d, titulo, texto, asunto, pdf, t }) =>

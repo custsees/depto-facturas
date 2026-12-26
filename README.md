@@ -25,6 +25,14 @@ One page shows a 3D finance office with five areas around Nora, who coordinates 
 
 **Tu día** says what to do today: bills about to be due, overdue invoices without a reminder, accepted estimates without an invoice, missing deposits, and days when money runs short. Everything that waits for a decision appears under **Necesita tu decisión**. One backup file holds everything and restores into an empty office. The page can be white or black.
 
+**Ideas de Nora** (`/ideas`) helps the owner run the business better, in three parts:
+
+- **From the numbers:** eight rules in `src/datos/ideas.js` look at the invoices, estimates, payments and services, and the page shows three ideas at most, such as an accepted estimate without an invoice, a customer who hasn't come back in two months, or a service billed below its price. Free, and without a key.
+- **For the trade:** written tips for the time of the year in `src/consejos.js`, for the six trades, plus general ones for any other. Most have a message ready to send.
+- **Questions:** with the owner's OpenAI key, Nora can also search the internet, and shows the pages she used.
+
+The owner taps **La voy a hacer**, the site gets the next step ready, and later the page says what changed in those same records since then. It says what happened, not why. The ideas promise no results and give no tax, loan or legal advice.
+
 **Tu mensaje de la mañana** (`/manana`) has the same facts as **Tu día**, in a few lines. A site can't wake up by itself, so the schedule is a scheduled task in the owner's ChatGPT, or an [automation of the site](https://help.openai.com/en/articles/20001339): the page gives the request that creates it, to copy and paste, and says whether today's message was picked up.
 
 ## Questions and tasks
@@ -36,6 +44,8 @@ One page shows a 3D finance office with five areas around Nora, who coordinates 
 | Questions and tasks from any ChatGPT chat | The site's plugin, installed in ChatGPT | Included in the plan |
 
 On the page, the site's server calls OpenAI's [Responses API](https://developers.openai.com/api/docs/guides/migrate-to-responses) with `store: false`. The question, recent answers and the records it needs go to OpenAI. The key never reaches the browser. The site stops at 60 of these questions a day. Set a hard spending limit at OpenAI too. The page `/clave` guides the owner through creating the key, saving it and publishing again, and tests it with a real question. Without a key, free questions wait under **Tareas** until ChatGPT answers them.
+
+When a question needs information from outside, the site makes one [web search](https://developers.openai.com/api/docs/guides/tools-web-search) with OpenAI, of three steps at most, in a separate call that never sees the business's records (`src/internet.js`). Before sending the search, the site refuses it if it has a name from the records, an amount, a phone or an email. After it, the assistant can only read, so nothing written on a web page can save or send anything. Each source is a link next to what it supports. OpenAI charges for the search apart from the model.
 
 The box also takes a photo or a voice note, up to two minutes. OpenAI turns the voice note into text and then it is a question like any other. A photo goes with the question. The site keeps the text, never the photo or the recording. Without a key, the owner can send either one to the plugin in ChatGPT.
 

@@ -1,6 +1,7 @@
 // Every word a person reads, in Spanish and English.
 import { enlaceParaPagar } from "./datos/negocio.js";
 import { dinero } from "./dinero.js";
+import { IDEAS } from "./textosIdeas.js";
 
 export const fecha = (valor, idioma) =>
   new Intl.DateTimeFormat(idioma === "en" ? "en-US" : "es-US", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(
@@ -158,13 +159,14 @@ export const AVISOS = {
     metodo_invalido: "Elige cómo le pagaste.",
     falta_servicio: "Deja al menos un servicio, con su nombre.",
     servicio_repetido: "Ya tienes un servicio con ese nombre, o llegaste a 60.",
-    oficio_invalido: "Elige un oficio de la lista.",
+    oficio_invalido: "Elige un oficio, o escribe el tuyo.",
     falta_mensaje: "Escribe el mensaje en los dos idiomas.",
     sin_clave: "Tu sitio todavía no ve la clave. Casi siempre falta publicar otra vez: es el paso 4.",
     ia_clave: "OpenAI no aceptó la clave de tu sitio. Revísala en Mi negocio, Ver mi clave.",
     ia_saldo: "Tu cuenta de OpenAI no tiene saldo o llegó a su límite de gasto. Revísala en platform.openai.com.",
     ia_modelo: "Tu cuenta de OpenAI no pudo usar el modelo de este sitio. Revisa la configuración en Mi negocio.",
     ia_ocupada: "No pude terminar. Si alcancé a guardar algo, está en Necesita tu decisión. Intenta otra vez.",
+    idea_cambio: "Esa idea cambió. Mira las que hay ahora.",
     error: "Algo falló y no pudimos confirmar el cambio. Abre la página otra vez y revisa antes de repetirlo.",
   },
   en: {
@@ -230,13 +232,14 @@ export const AVISOS = {
     metodo_invalido: "Choose how you paid them.",
     falta_servicio: "Leave at least one service, with its name.",
     servicio_repetido: "You already have a service with that name, or you reached 60.",
-    oficio_invalido: "Choose a trade from the list.",
+    oficio_invalido: "Choose a trade, or write yours.",
     falta_mensaje: "Write the message in both languages.",
     sin_clave: "Your site can't see the key yet. Almost always it still needs to be published again: that's step 4.",
     ia_clave: "OpenAI didn't accept your site's key. Check it under My business, See my key.",
     ia_saldo: "Your OpenAI account has no credit or reached its spending limit. Check it at platform.openai.com.",
     ia_modelo: "Your OpenAI account couldn't use this site's model. Check the settings under My business.",
     ia_ocupada: "I couldn't finish. If I managed to save something, it's under Needs your decision. Try again.",
+    idea_cambio: "That idea changed. Look at the ones here now.",
     error: "Something failed and we couldn't confirm the change. Open the page again and check before repeating it.",
   },
 };
@@ -290,6 +293,10 @@ export const HECHO = {
     servicios: "Tus servicios quedaron guardados.",
     servicio_quitado: "Servicio quitado.",
     mensaje: "Mensaje guardado.",
+    idea_empezada: "¡Vamos! Abajo tienes lo que dejé preparado.",
+    idea_hecha: "¡Bien hecho! Quedó anotada.",
+    idea_no: "Listo. No te la muestro por un mes.",
+    oficio: "Listo. Aquí tienes consejos para tu oficio.",
   },
   en: {
     negocio: "Your business is saved.",
@@ -339,6 +346,10 @@ export const HECHO = {
     servicios: "Your services are saved.",
     servicio_quitado: "Service removed.",
     mensaje: "Message saved.",
+    idea_empezada: "Let's go! What I got ready is below.",
+    idea_hecha: "Well done! It's noted.",
+    idea_no: "Done. I won't show it for a month.",
+    oficio: "Done. Here are tips for your trade.",
   },
 };
 
@@ -498,10 +509,13 @@ export const TEXTOS = {
         "@Oficina de finanzas ¿Qué tengo para hoy?",
         "@Oficina de finanzas ¿Quién me debe y desde cuándo?",
         "@Oficina de finanzas ¿Me alcanza el dinero este mes?",
+        "@Oficina de finanzas Dame ideas para mi negocio",
         "@Oficina de finanzas Prepara recordatorios para lo vencido",
       ],
     },
+    idea: IDEAS.es,
     rapidas: {
+      ideas: { pide: "Dame ideas para mi negocio", dice: (v) => IDEAS.es.enPocas(v) },
       hoy: {
         pide: "¿Qué tengo para hoy?",
         dice: (o) => [...(o.ronda.length ? o.ronda.map((x) => `- ${x.texto}`) : [TEXTOS.es.dia.nada]), ...(o.pendientes.length ? [`- ${TEXTOS.es.dia.esperan(o.pendientes.length)}`] : [])].join("\n"),
@@ -620,7 +634,7 @@ export const TEXTOS = {
       sinClave: "¿No quieres usar una clave?",
       sinClaveTexto: "Tu oficina funciona sin ella. Las preguntas de un toque no cuestan, y puedes pedir lo demás desde un chat de ChatGPT, incluido en tu plan.",
     },
-    iaPrivado: "Cuando preguntas con tus palabras, tu pregunta, tu foto o tu nota de voz y los datos necesarios para contestarla van a OpenAI. Tu sitio no guarda fotos ni audios. Las preguntas de un toque no salen de tu sitio.",
+    iaPrivado: "Cuando preguntas con tus palabras, tu pregunta, tu foto o tu nota de voz y los datos necesarios para contestarla van a OpenAI. Tu sitio no guarda fotos ni audios. Si hace falta, busca en internet, sin nombres de tus clientes ni montos. Las preguntas de un toque no salen de tu sitio.",
     // Invoices
     facturas: "Facturas",
     nuevaFactura: "Hacer una factura",
@@ -916,6 +930,7 @@ export const TEXTOS = {
         apartado_anotado: ["apartó", "apartaste", "dinero para impuestos", "dinero para impuestos # veces"], apartado_regla: ["cambió", "cambiaste", "la parte para impuestos", "la parte para impuestos # veces"],
         apartado_impuesto: ["anotó", "anotaste", "un pago de impuestos", "# pagos de impuestos"], apartado_quitado: ["quitó", "quitaste", "una nota de impuestos", "# notas de impuestos"],
         servicio_paquete: ["puso", "pusiste", "un paquete de servicios", "# paquetes de servicios"], servicio_guardado: ["cambió", "cambiaste", "tus servicios", "tus servicios # veces"],
+        idea_empezada: ["empezó", "empezaste", "una idea", "# ideas"], idea_hecha: ["terminó", "terminaste", "una idea", "# ideas"], idea_oficio: ["eligió", "elegiste", "tu oficio", "tu oficio # veces"],
         saldo: ["actualizó", "actualizaste", "el dinero de hoy", "el dinero de hoy # veces"], negocio: ["guardó", "guardaste", "los datos del negocio", "los datos del negocio # veces"],
         permiso: ["cambió", "cambiaste", "lo que puede hacer el equipo", "lo que puede hacer el equipo # veces"], otro: ["hizo", "hiciste", "un cambio", "# cambios"],
       },
@@ -927,6 +942,7 @@ export const TEXTOS = {
       recordatorio_guardado: "Recordatorio guardado", recordatorio_aprobado: "Recordatorio aprobado",
       recordatorio_rechazado: "Recordatorio rechazado", recordatorio_enviado: "Recordatorio marcado como enviado",
       cuenta_agregada: "Cuenta agregada", cuenta_pagada: "Cuenta pagada", cuenta_quitada: "Cuenta quitada", cuenta_propuesta: "Cuenta propuesta", cuenta_rechazada: "Cuenta rechazada",
+      idea_empezada: "Idea empezada", idea_hecha: "Idea terminada", idea_oficio: "Oficio elegido",
       saldo: "Dinero de hoy actualizado", negocio: "Datos del negocio guardados", permiso: "Permiso del equipo cambiado",
       estimado_creado: "Estimado preparado", estimado_editado: "Estimado cambiado", estimado_aprobado: "Estimado aprobado", estimado_descartado: "Estimado descartado",
       estimado_aceptado: "Estimado aceptado por el cliente", estimado_rechazado: "Estimado no aceptado", estimado_facturado: "Estimado convertido en factura",
@@ -1150,10 +1166,13 @@ export const TEXTOS = {
         "@Oficina de finanzas What do I have for today?",
         "@Oficina de finanzas Who owes me, and since when?",
         "@Oficina de finanzas Do I have enough money this month?",
+        "@Oficina de finanzas Give me ideas for my business",
         "@Oficina de finanzas Prepare reminders for what's overdue",
       ],
     },
+    idea: IDEAS.en,
     rapidas: {
+      ideas: { pide: "Give me ideas for my business", dice: (v) => IDEAS.en.enPocas(v) },
       hoy: {
         pide: "What do I have for today?",
         dice: (o) => [...(o.ronda.length ? o.ronda.map((x) => `- ${x.texto}`) : [TEXTOS.en.dia.nada]), ...(o.pendientes.length ? [`- ${TEXTOS.en.dia.esperan(o.pendientes.length)}`] : [])].join("\n"),
@@ -1271,7 +1290,7 @@ export const TEXTOS = {
       sinClave: "Don't want to use a key?",
       sinClaveTexto: "Your office works without one. One-tap questions cost nothing, and you can ask for the rest from a ChatGPT chat, included in your plan.",
     },
-    iaPrivado: "When you ask in your own words, your question, your photo or voice note and the records needed to answer go to OpenAI. Your site doesn't keep photos or audio. One-tap questions don't leave your site.",
+    iaPrivado: "When you ask in your own words, your question, your photo or voice note and the records needed to answer go to OpenAI. Your site doesn't keep photos or audio. If needed, it searches the internet, without your customers' names or amounts. One-tap questions don't leave your site.",
     facturas: "Invoices",
     nuevaFactura: "Make an invoice",
     filtros: { abiertas: "Unpaid", vencidas: "Overdue", borradores: "Drafts", pagadas: "Paid", todas: "All" },
@@ -1558,6 +1577,7 @@ export const TEXTOS = {
         apartado_anotado: ["set aside", "set aside", "money for taxes", "money for taxes # times"], apartado_regla: ["changed", "changed", "the part for taxes", "the part for taxes # times"],
         apartado_impuesto: ["noted", "noted", "a tax payment", "# tax payments"], apartado_quitado: ["removed", "removed", "a tax note", "# tax notes"],
         servicio_paquete: ["added", "added", "a pack of services", "# packs of services"], servicio_guardado: ["changed", "changed", "your services", "your services # times"],
+        idea_empezada: ["started", "started", "an idea", "# ideas"], idea_hecha: ["finished", "finished", "an idea", "# ideas"], idea_oficio: ["chose", "chose", "your trade", "your trade # times"],
         saldo: ["updated", "updated", "today's money", "today's money # times"], negocio: ["saved", "saved", "the business details", "the business details # times"],
         permiso: ["changed", "changed", "what the team can do", "what the team can do # times"], otro: ["made", "made", "a change", "# changes"],
       },
@@ -1569,6 +1589,7 @@ export const TEXTOS = {
       recordatorio_guardado: "Reminder saved", recordatorio_aprobado: "Reminder approved",
       recordatorio_rechazado: "Reminder rejected", recordatorio_enviado: "Reminder marked as sent",
       cuenta_agregada: "Bill added", cuenta_pagada: "Bill paid", cuenta_quitada: "Bill removed", cuenta_propuesta: "Bill proposed", cuenta_rechazada: "Bill rejected",
+      idea_empezada: "Idea started", idea_hecha: "Idea finished", idea_oficio: "Trade chosen",
       saldo: "Today's money updated", negocio: "Business details saved", permiso: "Team permission changed",
       estimado_creado: "Estimate prepared", estimado_editado: "Estimate changed", estimado_aprobado: "Estimate approved", estimado_descartado: "Estimate discarded",
       estimado_aceptado: "Estimate accepted by the customer", estimado_rechazado: "Estimate not accepted", estimado_facturado: "Estimate turned into an invoice",

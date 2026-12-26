@@ -59,6 +59,16 @@ ${d.r && h`<details class="mensaje"><summary>${t.textoRecordatorio}</summary><p 
 // The heading of a part of a page that belongs to an area.
 export const rotulo = (area, texto) => h`<h2 class="rotulo de-${area}"><span class="icono">${dibujo(area)}</span>${texto}</h2>`;
 
+// Each [1] of an answer from the internet opens the page it came from, and the pages are also listed below.
+const afuera = (f, cuerpo, etiqueta) => h`<a href="${f.url}" target="_blank" rel="noopener noreferrer"${etiqueta && h` aria-label="${etiqueta}"`}>${cuerpo}</a>`;
+const conFuentes = ({ respuesta, fuentes }, t) =>
+  (fuentes.length ? respuesta.split(/(\[\d\])/).map((x) => {
+    const f = /^\[\d\]$/.test(x) && fuentes[Number(x[1]) - 1];
+    return f ? h`<sup>${afuera(f, x, t.idea.fuente(x[1], f.titulo))}</sup>` : x;
+  }) : respuesta);
+const listaFuentes = ({ fuentes }, t) =>
+  h`<div class="fuentes"><strong>${t.idea.fuentes}</strong><ol>${fuentes.map((f) => h`<li>${afuera(f, f.titulo)} <span class="suave">${new URL(f.url).hostname.replace(/^www\./, "")}</span></li>`)}</ol></div>`;
+
 // One answered, waiting or failed task, the same in the office and in the list of tasks.
 export function tarea(x, idioma, { ruta }) {
   const t = TEXTOS[idioma];
@@ -70,7 +80,7 @@ export function tarea(x, idioma, { ruta }) {
 ${x.estado === "espera" && h`<p>${t.enEspera}</p><p class="frase"><code>${t.fraseChat}</code><button class="claro" type="button" data-copiar="${t.fraseChat}" data-listo="${t.copiado}">${t.copiar}</button></p><p><a href="/clave">${t.conectar}</a></p>`}
 ${x.estado === "trabajando" && h`<p class="puntos">${t.trabajando}</p>`}
 ${x.estado === "fallo" && h`<p class="alerta">${x.aviso}</p><div class="fila">${sinFoto ? h`<p>${t.decir.otraFoto}</p>` : repetir(t.otraVez)}${["ia_clave", "ia_saldo", "ia_modelo"].includes(x.problema) && h`<a class="boton claro" href="/clave">${t.clave.ver}</a>`}</div>`}
-${x.estado === "lista" && h`<p class="respuesta">${x.respuesta}</p>${enlaces.length > 0 && h`<div class="fila">${enlaces.slice(0, 4)}</div>`}${x.falta_permiso && h`<div class="fila">${sinFoto ? h`${forma("/permiso", { permiso: x.falta_permiso, ruta }, h`<button>${t.decir.permitido(t.permisos[x.falta_permiso][0])}</button>`)}<p class="chica">${t.decir.otraFoto}</p>` : repetir(t.permitir(t.permisos[x.falta_permiso][0]), { permitir: x.falta_permiso })}</div>`}`}
+${x.estado === "lista" && h`<p class="respuesta">${conFuentes(x, t)}</p>${x.fuentes.length > 0 && listaFuentes(x, t)}${x.via === "sitio" && x.texto === t.rapidas.ideas.pide && h`<p><a class="boton claro" href="/ideas">${t.idea.titulo}</a></p>`}${enlaces.length > 0 && h`<div class="fila">${enlaces.slice(0, 4)}</div>`}${x.falta_permiso && h`<div class="fila">${sinFoto ? h`${forma("/permiso", { permiso: x.falta_permiso, ruta }, h`<button>${t.decir.permitido(t.permisos[x.falta_permiso][0])}</button>`)}<p class="chica">${t.decir.otraFoto}</p>` : repetir(t.permitir(t.permisos[x.falta_permiso][0]), { permitir: x.falta_permiso })}</div>`}`}
 <p class="suave chica"><span class="sello">${dibujo(x.area)}${t.areas[x.area]?.quien ?? "Nora"}</span> ${x.estado === "lista" ? t.vias[x.via] : t.estadosTarea[x.estado]}</p></div></li>`;
 }
 
@@ -111,7 +121,7 @@ ${!conClave && h`<dialog class="ventana" id="decir" aria-labelledby="decir-titul
 }
 
 const dia = (ronda, t) =>
-  h`<section class="dia de-nora"><h2>${dibujo("nora")}${t.dia.titulo}</h2>${ronda.length ? h`<ul>${ronda.map((x) => h`<li class="de-${x.area}"><a href="/?area=${x.area}" data-suave><span class="icono">${dibujo(x.area)}</span><span>${x.texto}</span></a></li>`)}</ul>` : h`<p>${t.dia.nada}</p>`}<a class="a-manana" href="/manana">${t.manana.corto}</a></section>`;
+  h`<section class="dia de-nora"><h2>${dibujo("nora")}${t.dia.titulo}</h2>${ronda.length ? h`<ul>${ronda.map((x) => h`<li class="de-${x.area}"><a href="/?area=${x.area}" data-suave><span class="icono">${dibujo(x.area)}</span><span>${x.texto}</span></a></li>`)}</ul>` : h`<p>${t.dia.nada}</p>`}<p class="enlaces-dia"><a href="/ideas">${t.idea.corto}</a><a href="/manana">${t.manana.corto}</a></p></section>`;
 
 // The money of every area at once. It opens from the boards of the 3D office, or from its button.
 function pizarra(o, idioma, t) {

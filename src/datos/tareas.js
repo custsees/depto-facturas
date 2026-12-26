@@ -12,8 +12,11 @@ const ATORADA = 4 * 60_000;
 
 const completar = (fila) => {
   const atorada = fila.estado === "trabajando" && Date.now() - Date.parse(fila.creado) > ATORADA;
-  return { ...fila, ...(atorada && { estado: "fallo", problema: "ia_ocupada" }), guardados: JSON.parse(fila.guardados) };
+  return { ...fila, ...(atorada && { estado: "fallo", problema: "ia_ocupada" }), guardados: JSON.parse(fila.guardados), fuentes: JSON.parse(fila.fuentes) };
 };
+
+// A page where part of an answer comes from. Only addresses that a browser opens safely.
+export const esFuente = (x) => typeof x?.titulo === "string" && typeof x.url === "string" && /^https:\/\/[^\s"'<>]+$/.test(x.url);
 
 export async function revisarLimite(db, ownerId, ahora = Date.now()) {
   const hoy = await db
@@ -44,13 +47,13 @@ export async function crearTarea(db, ownerId, { area, texto, estado, via, medio 
   return { id: await tareaDeClave(db, ownerId, clave), nueva: false };
 }
 
-export const terminarTarea = (db, ownerId, id, { area, respuesta = "", problema = "", falta = "", guardados = [] }) =>
+export const terminarTarea = (db, ownerId, id, { area, respuesta = "", problema = "", falta = "", guardados = [], fuentes = [] }) =>
   db
     .prepare(
-      `UPDATE tareas SET estado = ?, area = ?, respuesta = ?, problema = ?, falta_permiso = ?, guardados = ?, terminado = ?
+      `UPDATE tareas SET estado = ?, area = ?, respuesta = ?, problema = ?, falta_permiso = ?, guardados = ?, fuentes = ?, terminado = ?
        WHERE owner_id = ? AND tarea_id = ? AND estado = 'trabajando'`,
     )
-    .bind(problema ? "fallo" : "lista", area, respuesta.slice(0, MAX_RESPUESTA), problema, falta, JSON.stringify(guardados), new Date().toISOString(), ownerId, id)
+    .bind(problema ? "fallo" : "lista", area, respuesta.slice(0, MAX_RESPUESTA), problema, falta, JSON.stringify(guardados), JSON.stringify(fuentes), new Date().toISOString(), ownerId, id)
     .run();
 
 export async function leerTareas(db, ownerId, limite = 60) {

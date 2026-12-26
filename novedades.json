@@ -1,5 +1,47 @@
 [
   {
+    "version": "0.11.0",
+    "fecha": "2026-12-26",
+    "tipo": "novedad",
+    "datos": "agrega",
+    "es": {
+      "titulo": "Nora te da ideas para tu negocio",
+      "cambios": [
+        "Nora mira tus facturas, estimados y pagos, y te dice qué puedes hacer para manejar mejor tu negocio.",
+        "Con un toque deja preparado el siguiente paso: el recordatorio, el mensaje o la factura.",
+        "Días después te muestra qué cambió en tus números.",
+        "Elige tu oficio y recibe consejos para la época del año, con un mensaje listo para mandar.",
+        "Pregúntale con tus palabras. Con tu clave de OpenAI busca en internet y te enseña de dónde salió cada cosa."
+      ],
+      "antes": "Tu día te decía qué está pendiente.",
+      "despues": "Nora también te da ideas y las deja preparadas.",
+      "funciones": [
+        { "nombre": "Ideas con tus números", "mejora": "Ves qué dinero puedes pedir, a quién escribirle y qué precio revisar, sin sacar cuentas.", "uso": "En tu oficina, en Tu día, toca Ideas para mi negocio.", "ruta": "/ideas", "area": "nora" },
+        { "nombre": "Consejos para tu oficio", "mejora": "Sabes qué ofrecer en cada época del año, y el mensaje ya está escrito.", "uso": "En Ideas de Nora, elige a qué te dedicas.", "ruta": "/ideas", "area": "nora" },
+        { "nombre": "Mira si funcionó", "mejora": "Días después de empezar una idea, ves qué cambió en tus números.", "uso": "En Ideas de Nora, toca La voy a hacer. Vuelve en unos días.", "ruta": "/ideas", "area": "nora" },
+        { "nombre": "Pregúntale cómo mejorar", "mejora": "Nora junta tus números con lo que encuentra en internet, y te da los enlaces.", "uso": "En Ideas de Nora, escribe tu pregunta. Necesita tu clave de OpenAI.", "ruta": "/ideas", "area": "nora" }
+      ]
+    },
+    "en": {
+      "titulo": "Nora gives you ideas for your business",
+      "cambios": [
+        "Nora looks at your invoices, estimates and payments, and tells you what you can do to run your business better.",
+        "One tap gets the next step ready: the reminder, the message or the invoice.",
+        "Days later, she shows you what changed in your numbers.",
+        "Choose your trade and get tips for the time of year, with a message ready to send.",
+        "Ask in your own words. With your OpenAI key she searches the internet and shows you where each thing came from."
+      ],
+      "antes": "Your day told you what's pending.",
+      "despues": "Nora also gives you ideas and gets them ready.",
+      "funciones": [
+        { "nombre": "Ideas from your numbers", "mejora": "You see what money you can ask for, who to write to and which price to check, without doing the math.", "uso": "In your office, under Your day, tap Ideas for my business.", "ruta": "/ideas", "area": "nora" },
+        { "nombre": "Tips for your trade", "mejora": "You know what to offer at each time of year, and the message is already written.", "uso": "In Nora's ideas, choose what you do.", "ruta": "/ideas", "area": "nora" },
+        { "nombre": "See if it worked", "mejora": "Days after you start an idea, you see what changed in your numbers.", "uso": "In Nora's ideas, tap I'll do it. Come back in a few days.", "ruta": "/ideas", "area": "nora" },
+        { "nombre": "Ask how to improve", "mejora": "Nora puts your numbers together with what she finds on the internet, and gives you the links.", "uso": "In Nora's ideas, write your question. It needs your OpenAI key.", "ruta": "/ideas", "area": "nora" }
+      ]
+    }
+  },
+  {
     "version": "0.10.0",
     "fecha": "2026-12-24",
     "tipo": "novedad",

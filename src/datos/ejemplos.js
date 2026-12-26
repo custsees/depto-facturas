@@ -19,6 +19,7 @@ const FACTURAS = {
     ["Sample Realty", "en", -20, -5, [["House preparation for sale", "1", "1250"]], []],
     ["Jardines de Prueba", "es", -8, 7, [["Mantenimiento mensual", "1", "480"]], []],
     ["Cafetería Inventada", "es", -4, 18, [["Instalación de estantes", "6.5", "80"], ["Madera y herrajes", "1", "210"]], [[-4, "200", "Zelle"]]],
+    ["Florería de Muestra", "es", -82, -67, [["Repisas para plantas", "1", "360"]], [[-70, "360", "Zelle"]]],
   ],
   en: [
     ["Panadería Ejemplo", "es", -45, -30, [["Front entrance sign", "1", "850"]], [[-28, "850", "Zelle"]]],
@@ -26,6 +27,7 @@ const FACTURAS = {
     ["Sample Realty", "en", -20, -5, [["House preparation for sale", "1", "1250"]], []],
     ["Jardines de Prueba", "es", -8, 7, [["Monthly maintenance", "1", "480"]], []],
     ["Cafetería Inventada", "es", -4, 18, [["Shelf installation", "6.5", "80"], ["Wood and hardware", "1", "210"]], [[-4, "200", "Zelle"]]],
+    ["Florería de Muestra", "es", -82, -67, [["Plant shelves", "1", "360"]], [[-70, "360", "Zelle"]]],
   ],
 };
 // Estimates: [customer, language, issued, good until, lines, deposit, whether the customer accepted].
@@ -92,8 +94,8 @@ export async function cargarEjemplos(db, ownerId, { idioma, zona }) {
   // Creating the profile also works as a lock: a second click finds it there and stops.
   const { meta } = await db
     .prepare(
-      `INSERT OR IGNORE INTO negocio (owner_id, nombre, idioma, zona, dias_pago, formas_pago, saldo_centavos, saldo_fecha, saldo_en, permiso, es_ejemplo)
-       VALUES (?, ?, ?, ?, 15, ?, 90000, ?, ?, 'lectura', 1)`,
+      `INSERT OR IGNORE INTO negocio (owner_id, nombre, idioma, zona, dias_pago, formas_pago, saldo_centavos, saldo_fecha, saldo_en, permiso, es_ejemplo, oficio)
+       VALUES (?, ?, ?, ?, 15, ?, 90000, ?, ?, 'lectura', 1, 'construccion')`,
     )
     .bind(ownerId, t.negocio, lengua, zona, t.formas, hoyEn(zona, ahora), ahora.toISOString())
     .run();
@@ -133,9 +135,14 @@ export async function cargarEjemplos(db, ownerId, { idioma, zona }) {
   await guardarRegla(db, ownerId, { porcentaje: "20", desde: "hoy" }, sumarDias(hoy, -30), 1);
   for (const [dia, importe] of [[-27, "170"], [-14, "60"]]) await anotarApartado(db, ownerId, { importe }, sumarDias(hoy, dia), { ejemplo: 1 });
   await repartirEnDias(db, ownerId, hoy, lengua);
+  // One idea already under way, so its page shows what changed since it started.
+  await db
+    .prepare("INSERT INTO ideas (owner_id, idea_id, tipo, de, antes, fecha, cuando, es_ejemplo) VALUES (?, 1, 'cobrar', ?, ?, ?, ?, 1)")
+    .bind(ownerId, JSON.stringify([ids[1]]), pendiente.total_centavos, sumarDias(hoy, -16), `${sumarDias(hoy, -16)}T15:00:00.000Z`)
+    .run();
 }
 
-const NUEVAS = ["reglas_apartado", "apartados", "ayudantes", "servicios", "mensajes"];
+const NUEVAS = ["reglas_apartado", "apartados", "ayudantes", "servicios", "mensajes", "ideas"];
 const quitarDe = (db, ownerId, tabla) => db.prepare(`DELETE FROM ${tabla} WHERE owner_id = ? AND es_ejemplo = 1`).bind(ownerId);
 const quitarEstimados = (db, ownerId) => [
   db

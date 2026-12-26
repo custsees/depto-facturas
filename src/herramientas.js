@@ -6,6 +6,7 @@ import { Aviso } from "./datos/comun.js";
 import { DIAS_VALE, buscarEstimado, crearEstimado, editarEstimado, leerEstimado, listarEstimados } from "./datos/estimados.js";
 import { buscarFactura, crearBorrador, editarBorrador, leerFactura, listarFacturas } from "./datos/facturas.js";
 import { REPITE, listarCuentas, proyectar, saldoDeHoy } from "./datos/flujo.js";
+import { mirarIdeas } from "./datos/ideas.js";
 import { mirarImpuestos } from "./datos/impuestos.js";
 import { anotarManana } from "./datos/manana.js";
 import { PERMISOS, enlaceParaPagar, enlacesAjenos, leerNegocio } from "./datos/negocio.js";
@@ -15,6 +16,7 @@ import { proponerCuenta } from "./datos/propuestas.js";
 import { MAX_RECORDATORIO, guardarRecordatorio } from "./datos/recordatorios.js";
 import { listarServicios } from "./datos/servicios.js";
 import { MAX_RESPUESTA, contestarTarea, tareasEnEspera } from "./datos/tareas.js";
+import { enIdioma } from "./consejos.js";
 import { dinero, hoyEn, sumarDias } from "./dinero.js";
 import { mensajeDeManana } from "./manana.js";
 import { contarOficina, mirarOficina } from "./oficina.js";
@@ -30,7 +32,8 @@ export const REGLAS = `- Responde en el idioma de la persona, con frases cortas 
 - Un estimado es un precio que el cliente todavía no acepta. Solo la persona anota la respuesta del cliente y lo convierte en factura, en la página.
 - Antes de un borrador de factura o de estimado, mira ver_servicios y usa los nombres y precios de la persona, en el idioma del cliente. Si el trabajo no está ahí y no te dio el precio, pregúntalo.
 - De impuestos, da solo los números de ver_impuestos. No recomiendes qué porcentaje apartar ni digas cuánto debe: eso lo contesta su contador.
-- No des consejo de impuestos, legal ni financiero. Prepara los datos y las preguntas para su contador o abogado.
+- Si pide ideas para su negocio, usa ver_ideas. Da tres como máximo, cada una con un primer paso. Di cuáles salen de sus números y cuáles son ideas generales. No prometas resultados ni inventes cifras de su industria.
+- No des consejo de impuestos, préstamos, legal ni financiero. Prepara los datos y las preguntas para su contador o abogado.
 - No pidas ni guardes números de tarjeta, datos de salud, Seguro Social ni información de niños.`;
 
 const LEER = { readOnlyHint: true, openWorldHint: false };
@@ -164,6 +167,10 @@ export const HERRAMIENTAS = [
   {
     name: "ver_impuestos", area: "pagos", title: "Ver lo apartado para impuestos", permiso: "lectura", annotations: LEER, inputSchema: esquema({}),
     description: "Muestra qué parte de cada pago eligió apartar la persona para impuestos, cuánto lleva apartado, cuánto le falta y cuánto pagó a cada ayudante este año. No calcula lo que debe.",
+  },
+  {
+    name: "ver_ideas", area: "nora", title: "Ver ideas para el negocio", permiso: "lectura", annotations: LEER, inputSchema: esquema({}),
+    description: "Da ideas para manejar mejor el negocio: las que salen de sus facturas, estimados y pagos, los consejos de su oficio para esta época del año, y cómo van las que ya está haciendo. Úsala cuando la persona pida ideas, consejos o cómo mejorar.",
   },
   {
     name: "ver_mes", area: "pagos", title: "Ver un mes", permiso: "lectura", annotations: LEER,
@@ -329,6 +336,20 @@ async function usar(nombre, args, db, ownerId, negocio) {
         pagos: i.pagos.slice(0, 12).map((p) => ({ fecha: p.fecha, cliente: p.cliente, recibido: dinero(p.importe_centavos), para_impuestos: dinero(p.parte) })),
         ayudantes: (await listarAyudantes(db, ownerId, anio)).map((a) => ({ nombre: a.nombre, pagado_este_anio: dinero(a.total), tiene_su_w9: Boolean(a.w9), preguntar_al_contador_por_1099: a.avisa })),
         nota: "Son los registros de la persona, no lo que debe. La carpeta y el archivo para su contador están en la página, en 30 días, Impuestos.",
+      };
+    }
+    case "ver_ideas": {
+      const v = await mirarIdeas(db, ownerId, negocio, hoy);
+      const w = TEXTOS[negocio.idioma].idea;
+      return {
+        oficio: TEXTOS[negocio.idioma].servicio.oficios[v.oficio] ?? (v.oficio || "sin elegir"),
+        de_sus_numeros: v.vistas.map((x) => ({ idea: w.tipos[x.tipo].titulo, lo_que_se_vio: w.tipos[x.tipo].vi(x), que_puede_hacer: w.tipos[x.tipo].haz(x) })),
+        consejos_generales_de_su_oficio: v.consejos.slice(0, 3).map(({ consejo }) => { const { titulo, texto } = enIdioma(consejo, negocio.idioma); return { idea: titulo, que_puede_hacer: texto }; }),
+        ya_esta_haciendo: v.enCurso.map((x) => ({
+          idea: x.consejo ? enIdioma(x.consejo, negocio.idioma).titulo : w.tipos[x.tipo].titulo, dias: x.dias,
+          que_cambio: (x.consejo ? x.va && w.vaConsejo(x.va) : w.tipos[x.tipo].va(x.va)) || w.sinCambio,
+        })),
+        nota: "La persona elige cuáles hacer en la página, en Ideas de Nora, que está en Tu día. Los números dicen qué pasó, no por qué.",
       };
     }
     case "proponer_cuenta": {

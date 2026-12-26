@@ -8,7 +8,7 @@ import { forma, h, oculto } from "./html.js";
 const pestanas = (aqui, t) =>
   h`<nav class="periodo mitades" aria-label="${t.servicio.titulo}">${[["/servicios", t.servicio.menu], ["/mensajes", t.servicio.mensajes]].map(([href, texto]) => h`<a href="${href}"${href === aqui && h([' aria-current="page"'])}>${texto}</a>`)}</nav>`;
 const dolares = (centavos) => (centavos / 100).toFixed(2).replace(/\.00$/, "");
-const icono = (oficio) => h`<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${PAQUETES[oficio].icono}"/></svg>`;
+export const icono = (oficio, lado = 34) => h`<svg viewBox="0 0 24 24" width="${lado}" height="${lado}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${PAQUETES[oficio].icono}"/></svg>`;
 
 export function elegirOficio({ idioma, nuevo }) {
   const w = TEXTOS[idioma].servicio;
