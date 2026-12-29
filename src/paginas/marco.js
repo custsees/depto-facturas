@@ -15,16 +15,17 @@ const DIBUJO_TEMA = {
 };
 
 // The shared frame of every page. "aqui" is the open section, "ruta" the address to
-// return to, and "tema" the page color the person chose.
+// return to, and "tema" the look the person chose: night unless they picked day.
 export function marco({ negocio, idioma, tema, titulo, aqui = "", ruta = "/", llena = false, hecho, problema, cuerpo }) {
   const t = TEXTOS[idioma];
   const area = SECCIONES.find(([id]) => id === aqui)?.[2] ?? "nora";
+  const luz = tema || "oscuro";
   const estilo = h([ESTILO + estiloPropio()]);
-  return `<!doctype html>${h`<html lang="${idioma}"${tema && h` data-tema="${tema}"`}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${titulo}</title><link rel="icon" href="${ICONO}"><style>${estilo}</style><link rel="stylesheet" href="/letra.css?v=${VERSION}"><script type="module" src="/app.js?v=${VERSION}"></script></head>
+  return `<!doctype html>${h`<html lang="${idioma}" data-tema="${luz}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${titulo}</title><link rel="icon" href="${ICONO}"><style>${estilo}</style><link rel="stylesheet" href="/letra.css?v=${VERSION}"><link rel="stylesheet" href="/ciudad.css?v=${VERSION}"><script type="module" src="/app.js?v=${VERSION}"></script></head>
 <body${llena && h([' class="llena"'])}><a class="saltar" href="#contenido">${t.saltar}</a>
 <header class="tope"><div class="ancho"><strong>${negocio ? negocio.nombre : t.departamento}</strong>
 ${negocio && h`<nav>${SECCIONES.map(([id, href, de]) => h`<a class="de-${de}" href="${href}"${id === aqui && h([' aria-current="page"'])}>${t.menu[id]}</a>`)}</nav>`}
-<div class="ajustes">${forma("/tema", { ruta, idioma }, h`<span class="temas" role="group" aria-label="${t.tema}">${Object.keys(DIBUJO_TEMA).map((x) => h`<button name="tema" value="${x === tema ? "" : x}" aria-pressed="${String(x === tema)}"${x === tema && h` title="${t.temaAuto}"`}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${DIBUJO_TEMA[x]}"/></svg><span>${t.temas[x]}</span></button>`)}</span>`)}
+<div class="ajustes">${forma("/tema", { ruta, idioma }, h`<span class="temas" role="group" aria-label="${t.tema}">${Object.keys(DIBUJO_TEMA).map((x) => h`<button name="tema" value="${x}" aria-pressed="${String(x === luz)}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${DIBUJO_TEMA[x]}"/></svg><span>${t.temas[x]}</span></button>`)}</span>`)}
 ${forma("/idioma", { idioma: idioma === "en" ? "es" : "en", ruta }, h`<button lang="${idioma === "en" ? "es" : "en"}">${t.otroIdioma}</button>`)}</div></div></header>
 ${negocio?.es_ejemplo ? h`<div class="ejemplo"><div class="ancho"><span>${t.ejemploAviso}</span><a href="/empezar">${t.empezarReal}</a></div></div>` : ""}
 <main class="ancho de-${area}" id="contenido">

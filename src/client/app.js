@@ -496,9 +496,9 @@ for (const edificio of todos("[data-oficina]")) {
         marco: edificio.querySelector(".escena"),
         etiquetas: () => todos("#areas > li", edificio),
         corrientes: () => todos("#corrientes > button", edificio),
-        datos: JSON.parse(edificio.dataset.oficina),
+        datos: { ...JSON.parse(edificio.dataset.oficina), nombre: document.querySelector(".tope strong").textContent },
         quieta,
-        oscura: (document.documentElement.dataset.tema ?? (matchMedia("(prefers-color-scheme: dark)").matches && "oscuro")) === "oscuro",
+        oscura: document.documentElement.dataset.tema === "oscuro",
         alAbrir: abrirPizarra,
         alElegir: (area) => edificio.querySelector(`#areas [data-area="${area}"] a`).click(),
       });
