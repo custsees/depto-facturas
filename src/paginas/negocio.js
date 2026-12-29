@@ -29,7 +29,7 @@ export function bienvenida({ idioma, negocio, datos }) {
   const recomendado = RECOMENDADO[idioma];
   const valores = datos ?? { ...recomendado, nombre: "" };
   const ids = Object.keys(recomendado);
-  return h`<div class="nora"><h1>${t.hola}</h1><p class="corta" style="margin-top:.75rem">${negocio ? t.bienvenidaReal : t.bienvenida}</p>
+  return h`<div class="nora"><h1>${t.hola}</h1><p class="corta" style="margin-top:1rem">${negocio ? t.bienvenidaReal : t.bienvenida}</p>
 <form method="post" action="/negocio/guardar" data-pasos="${JSON.stringify(ids.map((_, i) => t.pregunta(i + 1, ids.length)))}">${oculto("idioma", idioma)}
 ${ids.map((id) => h`<div class="paso" data-paso data-recomendado="${recomendado[id]}">${campo(id, valores[id] ?? "", t, !datos)}</div>`)}
 <div class="pasos-pie"><p class="suave" data-cuenta aria-live="polite" hidden></p><div class="fila"><button type="button" class="claro" data-antes hidden>${t.anterior}</button><button type="button" data-despues hidden>${t.siguiente}</button><button data-fin>${t.terminar}</button><button type="button" class="texto" data-nose hidden>${t.noSe}</button></div></div></form>

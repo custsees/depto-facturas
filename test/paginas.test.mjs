@@ -197,26 +197,34 @@ test("a copy restores into an empty department, and a changed file is refused", 
 test("one button changes the language, and both languages have every text", async () => {
   await empezar();
   await s.enviar("/idioma", { idioma: "en", ruta: "/flujo" });
-  assert.match((await s.ver("/flujo")).texto, /<html lang="en">[\s\S]*Your next 30 days/);
+  assert.match((await s.ver("/flujo")).texto, /<html lang="en"[^>]*>[\s\S]*Your next 30 days/);
   assert.equal((await s.enviar("/idioma", { idioma: "es", ruta: "//otro.example" })).destino, "/");
   const claves = (o) => Object.entries(o).flatMap(([k, v]) => (v && typeof v === "object" ? claves(v).map((c) => `${k}.${c}`) : [k]));
   for (const textos of [TEXTOS, AVISOS, HECHO]) assert.deepEqual(claves(textos.es), claves(textos.en));
 });
 
-test("the page is white, black or like the device, and each person has their own", async () => {
+test("the page is at night until the person picks day, and each person has their own", async () => {
   await empezar();
   const tema = async (usuario) => /<html lang="es"(?: data-tema="(\w+)")?>/.exec((await s.ver("/flujo", usuario)).texto)[1];
-  assert.equal(await tema(), undefined);
-  assert.equal((await s.enviar("/tema", { tema: "oscuro", ruta: "/flujo" })).destino, "/flujo");
   assert.equal(await tema(), "oscuro");
+  assert.equal((await s.enviar("/tema", { tema: "claro", ruta: "/flujo" })).destino, "/flujo");
+  assert.equal(await tema(), "claro");
   await s.enviar("/negocio/guardar", { ...NEGOCIO, nombre: "Beto" }, { usuario: "beto" });
-  assert.equal(await tema("beto"), undefined);
+  assert.equal(await tema("beto"), "oscuro");
   for (const valor of ["", '"><b>']) {
     await s.enviar("/tema", { tema: valor, ruta: "/flujo" });
-    assert.equal(await tema(), undefined);
+    assert.equal(await tema(), "oscuro");
   }
   s.db.sqlite.exec("DROP TABLE preferencias");
   assert.equal((await s.ver("/flujo")).status, 200);
+});
+
+test("four sizes of letters, and spaces of 8 points", () => {
+  const tamanos = new Set([...ESTILO.matchAll(/font-size:([^;}]+)/g)].map((x) => x[1]).filter((x) => x !== "11pt"));
+  assert.deepEqual([...tamanos].sort(), ["var(--t1)", "var(--t2)", "var(--t3)", "var(--t4)"]);
+  for (const [regla, valor] of ESTILO.matchAll(/(?:margin|padding|gap|border-radius|min-height)[a-z-]*:([^;}]+)/g)) {
+    for (const [, numero] of valor.matchAll(/(\d*\.?\d+)rem/g)) assert.ok(Number(numero) % 0.5 === 0 || Number(numero) === 0.25, regla);
+  }
 });
 
 // WCAG contrast between two #RRGGBB colors.

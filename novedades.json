@@ -1,5 +1,39 @@
 [
   {
+    "version": "0.12.1",
+    "fecha": "2026-12-29",
+    "tipo": "novedad",
+    "datos": "igual",
+    "es": {
+      "titulo": "Tu oficina, de noche y con más aire",
+      "cambios": [
+        "Tu oficina ahora es el último piso de tu edificio, con el nombre de tu negocio y la ciudad de noche a pantalla completa.",
+        "Tus números flotan sobre paneles de vidrio, con más espacio y letras más fáciles de comparar.",
+        "Todo lo demás sigue igual: tus datos, tus botones y tus colores. Si prefieres una página clara, toca Día."
+      ],
+      "antes": "La oficina sobre una página lisa.",
+      "despues": "La oficina en lo alto de tu edificio, de noche.",
+      "funciones": [
+        { "nombre": "Tu edificio de noche", "mejora": "Ves tu negocio en lo alto de la ciudad, y tus números se leen mejor sobre paneles de vidrio.", "uso": "Abre tu oficina. Ya está encendido.", "ruta": "/", "area": "negocio" },
+        { "nombre": "Día o noche", "mejora": "Trabajas con la luz que te cansa menos la vista.", "uso": "Arriba en cualquier página, toca Día o Noche. En el teléfono son el sol y la luna.", "ruta": "/", "area": "negocio" }
+      ]
+    },
+    "en": {
+      "titulo": "Your office at night, with more room",
+      "cambios": [
+        "Your office is now the top floor of your building, with your business name on it and the city at night filling the screen.",
+        "Your numbers float on glass panels, with more space and letters that are easier to compare.",
+        "Everything else stays the same: your data, your buttons and your colors. If you prefer a light page, tap Day."
+      ],
+      "antes": "The office on a plain page.",
+      "despues": "The office at the top of your building, at night.",
+      "funciones": [
+        { "nombre": "Your building at night", "mejora": "You see your business above the city, and your numbers are easier to read on glass panels.", "uso": "Open your office. It's already on.", "ruta": "/", "area": "negocio" },
+        { "nombre": "Day or night", "mejora": "You work with the light that is easier on your eyes.", "uso": "At the top of any page, tap Day or Night. On a phone they are the sun and the moon.", "ruta": "/", "area": "negocio" }
+      ]
+    }
+  },
+  {
     "version": "0.12.0",
     "fecha": "2026-12-29",
     "tipo": "novedad",

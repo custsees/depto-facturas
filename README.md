@@ -23,7 +23,7 @@ One page shows a 3D finance office with five areas around Nora, who coordinates 
 - **Services and messages:** a starter pack for cleaning, construction, food, daycare, lawn care or beauty fills the list of services with example prices, and four messages to send. The owner edits everything, and one tap adds a service to an invoice.
 - **Cash flow:** money expected in and out over the next 30 days. Overdue invoices stay apart, because nobody knows when they will be paid. Money set aside for taxes doesn't count.
 
-**Tu día** says what to do today: bills about to be due, overdue invoices without a reminder, accepted estimates without an invoice, missing deposits, and days when money runs short. Everything that waits for a decision appears under **Necesita tu decisión**. One backup file holds everything and restores into an empty office. The page can be white or black.
+**Tu día** says what to do today: bills about to be due, overdue invoices without a reminder, accepted estimates without an invoice, missing deposits, and days when money runs short. Everything that waits for a decision appears under **Necesita tu decisión**. One backup file holds everything and restores into an empty office. The page shows the city at night, or by day if the person prefers it.
 
 **Ideas de Nora** (`/ideas`) helps the owner run the business better, in three parts:
 
@@ -114,6 +114,15 @@ It needs Node.js 22.13 or newer and has no packages to install.
 | `src/tarjeta.js` | The card a chat shows with what a version brings |
 | `src/client/` | What runs in the browser, including the 3D office |
 | `drizzle/` | The tables |
+
+### The look
+
+`src/paginas/estilo.js` holds four ideas, and `test/paginas.test.mjs` checks the first two:
+
+- **Spaces:** multiples of 8 points (`.5rem`), and 4 inside small things.
+- **Letters:** four sizes, `--t1` to `--t4`. Weight and color do the rest.
+- **Glass:** `--vidrio` floats over the city and `--capa` goes on top of it. It turns solid for people who ask their device for less transparency or more contrast.
+- **Light:** `src/client/ciudad.css` holds the picture of the city, by night and by day, as text so that updates can copy it. In the 3D office, the moon and a lamp over each desk light the night.
 
 `src/client/three.js` holds only the parts of three.js 0.188.0 that the office uses. To rebuild it, export the names that `oficina.js` imports (`RoundedBoxGeometry` comes from `three/examples/jsm/geometries/RoundedBoxGeometry.js`) from an entry file and run `esbuild entry.js --bundle --minify --format=esm --legal-comments=inline`.
 
