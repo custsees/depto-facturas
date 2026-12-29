@@ -79,7 +79,7 @@ test("asking for the news brings the words, the pictures and how to update", asy
   assert.match(n.si_dice_que_si, /mismo chat[\s\S]*ACTUALIZAR\.md[\s\S]*otra vez antes de publicar[\s\S]*@Sites[\s\S]*9\.1\.0/);
   assert.equal(r._meta.fotos.despues, `data:image/webp;base64,${Buffer.from(WEBP).toString("base64")}`);
   assert.ok(pedidos.some((x) => x.endsWith("/fotos/9.1.0/antes-es.webp")));
-  assert.ok(pedidos.every((x) => x.startsWith("https://raw.githubusercontent.com/custsees/depto-facturas/") && !/Ana|ana@/.test(x)));
+  assert.ok(pedidos.every((x) => x.startsWith("https://comunidad.nuestraoferta.online/productos/finanzas/") && !/Ana|ana@/.test(x)));
   // Already told, so the next answer doesn't mention it again.
   assert.equal(await menciona(), null);
   assert.equal((await llamar("ver_novedades", { idioma: "en" })).structuredContent.titulo, "Brings 9.1.0");

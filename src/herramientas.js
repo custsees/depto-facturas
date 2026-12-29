@@ -1,6 +1,6 @@
 // What the assistants can do with this department's records. The team on the page and ChatGPT use the same
 // list. Approving, confirming and voiding are not here: only a person does those, with a button.
-import { buscarActualizacion, decidirActualizacion, leerActualizacion, tocaContar } from "./datos/actualizaciones.js";
+import { DESCARGA, buscarActualizacion, decidirActualizacion, leerActualizacion, tocaContar } from "./datos/actualizaciones.js";
 import { listarAyudantes } from "./datos/ayudantes.js";
 import { Aviso } from "./datos/comun.js";
 import { DIAS_VALE, buscarEstimado, crearEstimado, editarEstimado, leerEstimado, listarEstimados } from "./datos/estimados.js";
@@ -241,7 +241,7 @@ async function contarNovedades(db, ownerId, idioma) {
       ? "Explica en pocas líneas qué trae. La tarjeta ya muestra las fotos y los botones. Da la dirección de la página, si la hay, y pregunta si quiere actualizar, dejarlo para después o saltarla."
       : "La persona ya tiene esta versión. Cuéntale en pocas líneas qué trae.",
     ...(a.ultima && {
-      si_dice_que_si: `Sigue en este mismo chat la guía https://github.com/custsees/depto-facturas/blob/main/ACTUALIZAR.md. Primero la persona descarga su copia, luego comparas sus cambios, y preguntas otra vez antes de publicar. Si no puedes usar Sites en este chat, pide que pegue esta línea en uno nuevo: ${t.frase(x.version)}`,
+      si_dice_que_si: `Pide a la persona que descargue el ZIP de la versión nueva en ${DESCARGA[idioma]}, con el correo con el que compró o se anotó, y que lo adjunte en este mismo chat. Sigue la guía ACTUALIZAR.md que viene dentro. Primero la persona descarga su copia, luego comparas sus cambios, y preguntas otra vez antes de publicar. Si no puedes usar Sites en este chat, pide que adjunte el ZIP en uno nuevo con esta línea: ${t.frase(x.version)}`,
     }),
   };
 }

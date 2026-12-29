@@ -52,11 +52,11 @@ test("the page gives one answer, one button, and what the office does by area", 
   assert.match(await pagina("poner"), /Tu oficina está al día/);
 });
 
-test("getting what is new takes three steps, with a button in each", async () => {
+test("getting what is new takes four steps, with a button in each", async () => {
   await pagina();
   const texto = await pagina("poner");
-  assert.match(texto, /href="\/copia" download[\s\S]*data-copiar="[^"]*ACTUALIZAR\.md[^"]*9\.1\.0\."[\s\S]*href="https:\/\/chatgpt\.com"/);
-  assert.equal(texto.match(/class="numero"/g).length, 3);
+  assert.match(texto, /href="\/copia" download[\s\S]*href="https:\/\/comunidad\.nuestraoferta\.online\/mis-departamentos\/finanzas#actualizar"[\s\S]*data-copiar="[^"]*ACTUALIZAR\.md[^"]*9\.1\.0\."[\s\S]*href="https:\/\/chatgpt\.com"/);
+  assert.equal(texto.match(/class="numero"/g).length, 4);
 });
 
 test("every feature opens a page that exists, in both languages", async () => {

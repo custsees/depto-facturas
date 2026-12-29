@@ -1,6 +1,6 @@
 // What's new for the office, in one answer: yes or no. If yes, what it brings and one button to get it.
 // Version numbers and settings wait at the bottom, for whoever looks for them.
-import { CUALES } from "../datos/actualizaciones.js";
+import { CUALES, DESCARGA } from "../datos/actualizaciones.js";
 import { AREAS } from "../oficina.js";
 import { TEXTOS, fecha } from "../textos.js";
 import { forma, h } from "./html.js";
@@ -60,11 +60,11 @@ function masOpciones(a, hayAlgo, idioma, t) {
 <p class="suave">${t.avisosTexto}</p><div class="fila">${hayAlgo && buscar(t, "claro")}${a.avisar ? decidir("callar", t.callar, "claro") : decidir("avisar", t.encender, "claro")}</div></div></details>`;
 }
 
-// Three steps on a page of their own, each with one button.
+// Four steps on a page of their own, each with one button.
 function poner(a, idioma, t) {
   const c = TEXTOS[idioma];
   return h`<p class="volver-atras"><a href="/actualizar">← ${t.volver}</a></p><div class="cabeza banda"><div><h1>${t.ponerlo}</h1><p class="suave">${t.ponerloTexto}</p></div></div>
-<ol class="guia-clave corta-clave">${paso(1, t.pasos[0], h`<p><a class="boton" href="/copia" download>${c.descargar}</a></p>`)}${paso(2, t.pasos[1], copiarPedido(t.frase(a.ultima), c))}${paso(3, t.pasos[2], abrirChat(c))}</ol>
+<ol class="guia-clave corta-clave">${paso(1, t.pasos[0], h`<p><a class="boton" href="/copia" download>${c.descargar}</a></p>`)}${paso(2, t.pasos[1], h`<p><a class="boton" href="${DESCARGA[idioma]}" target="_blank" rel="noopener noreferrer">${t.descargarNueva}</a></p>`)}${paso(3, t.pasos[2], copiarPedido(t.frase(a.ultima), c))}${paso(4, t.pasos[3], abrirChat(c))}</ol>
 <p class="corta-clave">${t.tranquilo}</p>`;
 }
 
