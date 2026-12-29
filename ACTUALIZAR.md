@@ -8,19 +8,33 @@ Tres reglas que no cambian:
 - **Sus cambios son suyos.** No reemplaces nada que la persona cambió sin preguntarle.
 - **Ella decide.** No publiques sin un sí claro. Puede detenerse en cualquier paso y su oficina sigue igual.
 
-La persona puede llegar desde el chat donde preguntó por su oficina. Sigue ahí mismo. Si en ese chat no puedes usar Sites, pide que escriba `@Sites` y repita que quiere actualizar. Si tampoco funciona, dale esta línea para pegarla en un chat nuevo de https://chatgpt.com, en su navegador, con el ZIP adjunto, y no sigas aquí:
+La persona puede llegar desde el chat donde preguntó por su oficina. Sigue ahí mismo. Si en ese chat no puedes usar Sites, pide que escriba `@Sites` y repita que quiere actualizar. Si tampoco funciona, dale la línea que corresponda para pegarla en un chat nuevo de https://chatgpt.com, en su navegador, y no sigas aquí. Si llegó con el ZIP, es esta, con el ZIP adjunto:
 
 ```text
 @Sites Usa el archivo ZIP que adjunté y sigue ACTUALIZAR.md para pasar mi Oficina de finanzas a la versión nueva.
 ```
 
-**Necesitas el ZIP de la versión nueva.** Si la persona no lo adjuntó, pide que lo descargue en https://comunidad.nuestraoferta.online/mis-departamentos con el correo con el que compró o se anotó, y que lo adjunte aquí sin abrirlo. Si no puede entrar, que escriba a hola@nuestraoferta.com. No sigas sin ese archivo ni busques el código en otro lugar.
+Si llegó con el enlace de GitHub, es esta:
+
+```text
+@Sites Abre https://github.com/custsees/depto-facturas y sigue ACTUALIZAR.md para pasar mi Oficina de finanzas a la versión nueva.
+```
+
+## De dónde sale la versión nueva
+
+Usa el primer caso que sirva:
+
+1. **La persona adjuntó el ZIP.** Úsalo, sin abrirlo ella. No descargues nada más.
+2. **Llegó con el enlace de GitHub, sin ZIP.** Así lo piden las oficinas en la 0.11.0 o antes, y no hace falta pedirle nada. La versión nueva es la primera de `novedades.json` de este repositorio. Descarga dos copias, cada una en su propia carpeta fuera del proyecto:
+   - **antes**: `https://github.com/custsees/depto-facturas/archive/refs/heads/version-<versión que tiene>.zip`
+   - **nueva**: `https://github.com/custsees/depto-facturas/archive/refs/heads/version-<versión nueva>.zip`
+3. **No adjuntó el ZIP, o no puedes abrir el repositorio.** Pide que descargue el ZIP en https://comunidad.nuestraoferta.online/mis-departamentos con el correo con el que compró o se anotó, y que lo adjunte aquí sin abrirlo. Si no puede entrar, que escriba a hola@nuestraoferta.com. No sigas sin el código de la versión nueva ni lo busques en otro lugar.
 
 ## 1. Encontrar su oficina
 
 1. Abre el sitio de la persona en Sites con su código. Si tiene más de uno parecido, pregunta cuál es. No crees un sitio nuevo.
 2. Lee la versión que tiene en `src/version.js`. Si ese archivo no existe, es la de `package.json`.
-3. Descomprime el ZIP en una carpeta fuera del proyecto y lee su `novedades.json`. No copies su contenido sobre el proyecto. Si ya tiene la versión más nueva, díselo y termina.
+3. Con ZIP, descomprímelo en una carpeta fuera del proyecto. Lee `novedades.json` de la versión nueva. No copies su contenido sobre el proyecto. Si ya tiene la versión más nueva, díselo y termina.
 4. Si no encuentras el código que está publicado, detente y dilo. No lo reconstruyas de memoria.
 
 ## 2. Proteger sus datos
@@ -33,11 +47,17 @@ Volver a una versión anterior en Sites recupera el código, **no los datos**. P
 
 ## 3. Comparar
 
-1. No descargues nada más: `anteriores.json`, dentro del ZIP, trae las versiones anteriores, y el comando encuentra la que tiene la persona.
+1. Con ZIP, `anteriores.json` trae las versiones anteriores y el comando encuentra la que tiene la persona. Desde GitHub, usa las dos copias que descargaste.
 2. Compara. Este comando solo informa:
 
    ```text
    node <carpeta del ZIP>/scripts/actualizar.mjs --mio <proyecto>
+   ```
+
+   Desde GitHub:
+
+   ```text
+   node <nueva>/scripts/actualizar.mjs --mio <proyecto> --antes <antes> --nueva <nueva>
    ```
 
 3. Explica en pocas frases qué trae la versión, según `novedades.json`, y qué cambios de la persona se conservan. `src/personal/MIS-CAMBIOS.md` dice por qué los hizo.
