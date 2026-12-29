@@ -2,10 +2,10 @@
 
 A private finance office for [ChatGPT Sites](https://learn.chatgpt.com/docs/sites) that helps a small business see who owes it money and what is coming. In Spanish and English. By [Nuestra Oferta](https://nuestraoferta.com).
 
-**Para instalarlo**, abre [chatgpt.com](https://chatgpt.com) en el navegador de tu computadora y pega esta línea en un chat nuevo. Necesitas ChatGPT Plus o un plan superior.
+**Para instalarlo**, abre [chatgpt.com](https://chatgpt.com) en el navegador de tu computadora y adjunta el archivo ZIP de esta oficina en un chat nuevo y pega esta línea. Necesitas ChatGPT Plus o un plan superior.
 
 ```text
-@Sites Abre https://github.com/custsees/depto-facturas y sigue INSTALAR.md para crear mi sitio privado.
+@Sites Usa el archivo ZIP que adjunté y sigue INSTALAR.md para crear mi sitio privado.
 ```
 
 ## What it does
@@ -63,13 +63,13 @@ The site enforces the level. No tool approves, confirms, sends or deletes anythi
 
 ## Updates
 
-The office checks [`novedades.json`](novedades.json) once a day and tells its owner what a new version brings. They can install it, leave it for later, skip it, or turn the notices off. It sends nothing about the business and never installs anything by itself.
+The office checks `https://comunidad.nuestraoferta.online/productos/finanzas/novedades.json` once a day (a copy of [`novedades.json`](novedades.json)) and tells its owner what a new version brings. They can install it, leave it for later, skip it, or turn the notices off. It sends nothing about the business and never installs anything by itself.
 
-The page `/actualizar` answers one question: is there something new? If there is, it says what each thing improves, with three choices: get it, later, or no. Getting it takes three steps, each with one button. Below, what the office already does, by area, with how to use it. Version numbers, skipped versions and the notices wait under **Más opciones**. It reads all of that from `novedades.json`, so write it for someone who has never heard the word version.
+The page `/actualizar` answers one question: is there something new? If there is, it says what each thing improves, with three choices: get it, later, or no. Getting it takes four steps, each with one button. Below, what the office already does, by area, with how to use it. Version numbers, skipped versions and the notices wait under **Más opciones**. It reads all of that from `novedades.json`, so write it for someone who has never heard the word version.
 
 In a ChatGPT chat with the site's plugin, the assistant answers the question first and then mentions the new version in one line, once a week at most. If the person wants to see it, a card shows what it brings with before and after pictures (`src/tarjeta.js`, an [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview) card), and the update can start in that same chat. Chats that can't show cards get the same news in words.
 
-To install one, ChatGPT follows [ACTUALIZAR.md](ACTUALIZAR.md). `scripts/actualizar.mjs` compares the version they installed, their copy and the new version. Files only they changed stay, changes that fit together are combined, and ChatGPT asks about the rest. `src/personal/` holds the owner's colors, names, texts and instructions, and an update never touches it.
+To install one, the owner downloads the new ZIP from [Mis departamentos](https://comunidad.nuestraoferta.online/mis-departamentos) with their email, attaches it in a chat, and ChatGPT follows [ACTUALIZAR.md](ACTUALIZAR.md). The ZIP carries every earlier version in `anteriores.json`. `scripts/actualizar.mjs` compares the version they installed, their copy and the new version. Files only they changed stay, changes that fit together are combined, and ChatGPT asks about the rest. `src/personal/` holds the owner's colors, names, texts and instructions, and an update never touches it.
 
 ### Rules that change every year
 
@@ -78,11 +78,12 @@ To install one, ChatGPT follows [ACTUALIZAR.md](ACTUALIZAR.md). `scripts/actuali
 ### Releasing a version
 
 1. Change the number in `src/version.js` and `package.json`, and add an entry at the top of `novedades.json`, in both languages and without technical words. In `funciones`, say for each feature how it helps (`mejora`), how it is used (`uso`) the page where it is (`ruta`) and its area (`area`: one of the five, `nora` or `negocio`). Use `importante` only for errors in money, data or security.
-2. If the change can be seen, take before and after pictures with the example data, never with real records. Add what each one shows to the entry (`antes` and `despues`, in both languages) and push the files to the branch `fotos`: `<version>/antes-es.webp`, `despues-es.webp`, `antes-en.webp` and `despues-en.webp`, 960 by 600 and under 150 KB, with a `README.md` that shows them. An installed office downloads them only when someone looks.
+2. If the change can be seen, take before and after pictures with the example data, never with real records. Add what each one shows to the entry (`antes` and `despues`, in both languages) and push the files to the branch `fotos` of this repository: `<version>/antes-es.webp`, `despues-es.webp`, `antes-en.webp` and `despues-en.webp`, 960 by 600 and under 150 KB, with a `README.md` that shows them. An installed office downloads them only when someone looks.
 3. Database changes only add: a new file in `drizzle/`, with a default value for every new column. Never edit a published file. The previous version must keep working with the new tables, because that is how a person goes back.
 4. A big feature that changes how the office already works arrives turned off, with a switch in **Mi negocio**. One that only adds pages doesn't need it.
 5. Before changing the tables again, save a copy from the last version in `test/versiones/` and add it to `PUBLICADAS` in `test/actualizar.test.mjs`.
-6. Run `npm test` and push the release commit as the branch `version-<version>`, before `novedades.json` reaches `main`, because the update guide downloads both versions from those branches. Then merge to `main`. Never change a `version-` branch after that.
+6. Run `npm test` and push the release commit as the branch `version-<version>`. Never change a `version-` branch after that, because the ZIP takes the earlier versions from them. Then merge to `main`.
+7. In the website's repository (`custsees/nuestra-oferta-agents-landing`), run `node scripts/empaquetar-producto.mjs finanzas <path to this repository> version-<version>`. It makes the ZIP and copies the news and pictures. Point `app/content/customer-products.ts` to the new ZIP and publish: that is when offices learn about the version.
 
 ## Limits
 

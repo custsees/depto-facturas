@@ -1,6 +1,9 @@
 // Combines a new version with the owner's copy, without losing what the owner changed.
 //
-//   node <new>/scripts/actualizar.mjs --mio <owner's project> --antes <original they installed> --nueva <new version>
+//   node <new>/scripts/actualizar.mjs --mio <owner's project>
+//
+// The new version is the folder this file is in. The original they installed comes from anteriores.json, next to it.
+// --nueva <folder> and --antes <folder> replace either one.
 //
 // It only reports. With --aplicar it writes the result in the owner's project, and refuses while a file that
 // both sides changed has no decision: --conservar=<file> keeps the owner's, --cambiar=<file> takes the new one,
@@ -9,12 +12,14 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
-const IGNORAR = /^(\.git|node_modules|dist|outputs|\.wrangler|\.sites-runtime)\/|(^|\/)(\.env[^/]*|\.dev\.vars[^/]*|\.DS_Store)$/;
+const IGNORAR = /^anteriores\.json$|^(\.git|node_modules|dist|outputs|\.wrangler|\.sites-runtime)\/|(^|\/)(\.env[^/]*|\.dev\.vars[^/]*|\.DS_Store)$/;
 const PERSONAL = /(^|\/)personal\//;
 const DIARIO = "drizzle/meta/_journal.json";
 const SITIO = ".openai/hosting.json";
+// Written for ChatGPT, not for the owner, so the new ones always replace them.
+const GUIAS = /^(README|INSTALAR|ACTUALIZAR)\.md$/;
 
 function archivos(raiz) {
   const lista = readdirSync(raiz, { recursive: true, withFileTypes: true })
@@ -75,6 +80,10 @@ export function planear({ mio, antes, nueva, decisiones = {} }) {
     const [m, a, n] = [mio, antes, nueva].map((raiz) => leer(raiz, ruta));
     if (/^drizzle\/[^/]+\.sql$/.test(ruta) && a !== null && a !== n) throw new Error(`La versión nueva cambia una tabla ya publicada: ${ruta}. No la instales.`);
     if (m === n) continue;
+    if (GUIAS.test(ruta) && n !== null) {
+      poner("cambian", ruta, n);
+      continue;
+    }
     if (PERSONAL.test(ruta)) {
       if (m === null && a === null) poner("nuevos", ruta, n);
       else plan.tuyos.push(ruta);
@@ -105,6 +114,30 @@ export function aplicar(plan, mio) {
   }
 }
 
+// The version the owner's project started from. The first ones only said it in package.json.
+export function versionDe(mio) {
+  const ruta = join(mio, "src/version.js");
+  const version = existsSync(ruta) ? /VERSION = "([\d.]+)"/.exec(readFileSync(ruta, "utf8"))?.[1] : JSON.parse(readFileSync(join(mio, "package.json"), "utf8")).version;
+  if (!version) throw new Error("No se encontró la versión del proyecto en src/version.js.");
+  return version;
+}
+
+// Writes an earlier version in its own temporary folder. The file keeps each text once, however many versions share it.
+export function sacarAnterior(nueva, version) {
+  const ruta = join(nueva, "anteriores.json");
+  if (!existsSync(ruta)) throw new Error("Falta anteriores.json junto a la versión nueva. Usa el ZIP completo de Mis departamentos.");
+  const { versiones, textos } = JSON.parse(readFileSync(ruta, "utf8"));
+  if (!Object.hasOwn(versiones, version)) throw new Error(`Este ZIP no trae la versión ${version}. Descarga el más nuevo en Mis departamentos.`);
+  const carpeta = mkdtempSync(join(tmpdir(), "anterior-"));
+  for (const [archivo, cual] of Object.entries(versiones[version])) {
+    const destino = resolve(carpeta, archivo);
+    if (!destino.startsWith(resolve(carpeta))) throw new Error("anteriores.json no es válido.");
+    mkdirSync(dirname(destino), { recursive: true });
+    writeFileSync(destino, textos[cual]);
+  }
+  return carpeta;
+}
+
 function principal(args) {
   const opciones = { decisiones: {} };
   for (let i = 0; i < args.length; i += 1) {
@@ -114,6 +147,21 @@ function principal(args) {
     else if (nombre === "aplicar") opciones.aplicar = true;
     else throw new Error(`Opción desconocida: ${args[i]}`);
   }
+  opciones.nueva ??= resolve(dirname(fileURLToPath(import.meta.url)), "..");
+  let temporal;
+  if (!opciones.antes && opciones.mio && existsSync(join(opciones.mio, "package.json"))) {
+    const version = versionDe(opciones.mio);
+    if (version === versionDe(opciones.nueva)) return console.log(`El proyecto ya tiene la versión ${version}. No hay nada que cambiar.`);
+    opciones.antes = temporal = sacarAnterior(opciones.nueva, version);
+  }
+  try {
+    informar(opciones);
+  } finally {
+    if (temporal) rmSync(temporal, { recursive: true, force: true });
+  }
+}
+
+function informar(opciones) {
   for (const nombre of ["mio", "antes", "nueva"]) {
     if (!opciones[nombre] || !existsSync(join(opciones[nombre], "package.json"))) throw new Error(`Falta la carpeta --${nombre}, con su package.json.`);
   }

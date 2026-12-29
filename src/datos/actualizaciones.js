@@ -3,9 +3,12 @@
 import { VERSION } from "../version.js";
 import { Aviso } from "./comun.js";
 
-export const NOVEDADES = "https://raw.githubusercontent.com/custsees/depto-facturas/main/novedades.json";
-// The pictures live in their own branch, so an installed office doesn't carry them.
-const FOTOS = "https://raw.githubusercontent.com/custsees/depto-facturas/fotos";
+const PUBLICO = "https://comunidad.nuestraoferta.online/productos/finanzas";
+export const NOVEDADES = `${PUBLICO}/novedades.json`;
+// The pictures stay there, so an installed office doesn't carry them.
+const FOTOS = `${PUBLICO}/fotos`;
+// Where the owner signs in with their email and downloads the new version.
+export const DESCARGA = { es: "https://comunidad.nuestraoferta.online/mis-departamentos/finanzas#actualizar", en: "https://comunidad.nuestraoferta.online/en/my-departments/finanzas#actualizar" };
 export const CUALES = ["antes", "despues"];
 const DIA = 24 * 60 * 60_000;
 const MAX_ARCHIVO = 200_000;

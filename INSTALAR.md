@@ -7,7 +7,7 @@ El código ya está terminado. **Cópialo tal como está. No lo escribas de nuev
 ## Parte 1. Crear el sitio
 
 1. Di en una frase qué vas a hacer: crear un sitio privado con una oficina de finanzas: facturas, cobros, pagos, cuentas y flujo de efectivo.
-2. Copia este repositorio completo en un proyecto nuevo. Si no puedes leerlo desde GitHub, detente y pide a la persona que descargue el ZIP (botón **Code**, luego **Download ZIP**) y te lo adjunte. `src/client/three.js` es un archivo grande de una biblioteca: cópialo, no lo leas ni lo resumas.
+2. Descomprime el archivo ZIP que adjuntó la persona y copia su contenido en un proyecto nuevo, menos `anteriores.json`, que solo sirve para actualizar. No lo busques en GitHub. Si no ves el ZIP, detente y pide que lo adjunte: se descarga en https://comunidad.nuestraoferta.online/mis-departamentos. `src/client/three.js` es un archivo grande de una biblioteca: cópialo, no lo leas ni lo resumas.
 3. Comprueba el código con `npm test`. Todas las pruebas deben pasar. No hace falta instalar paquetes.
 4. Construye con `npm run build`. El resultado queda en `dist/`.
 5. Usa Sites para crear un **sitio nuevo** llamado **Oficina de finanzas**. No uses ni cambies ningún otro sitio de la persona. Si un intento anterior de esta guía dejó uno sin publicar, pregunta si quiere continuar en ese. `.openai/hosting.json` pide una base de datos con el nombre `DB`; las tablas están en `drizzle/`.

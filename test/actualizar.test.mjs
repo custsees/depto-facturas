@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, afterEach, beforeEach, test } from "node:test";
 
-import { aplicar, planear } from "../scripts/actualizar.mjs";
+import { aplicar, planear, sacarAnterior, versionDe } from "../scripts/actualizar.mjs";
 import { NOVEDADES, comparar, leerPublicadas } from "../src/datos/actualizaciones.js";
 import { estiloPropio, instruccionesPropias, mezclar, personalizarTextos } from "../src/personalizar.js";
 import { TEXTOS } from "../src/textos.js";
@@ -230,6 +230,22 @@ test("an update keeps the owner's changes, combines what fits, and asks about th
   const otra = planear({ ...datos, decisiones: { "d.js": "conservar" } });
   assert.equal([...otra.escribir].filter(([ruta, texto]) => texto !== leer(ruta)).length, 0);
   assert.equal(planear({ ...datos, decisiones: { "d.js": "cambiar" } }).escribir.get("d.js"), "nuevo\n");
+});
+
+test("the ZIP brings the earlier versions, and its guides replace the old ones", () => {
+  const nuevaVersion = carpeta({
+    "a.js": "2\n", "INSTALAR.md": "nueva\n", "src/version.js": 'export const VERSION = "2.0.0";',
+    "anteriores.json": { versiones: { "1.0.0": { "a.js": 0, "INSTALAR.md": 1, "src/version.js": 2 } }, textos: ["1\n", "de GitHub\n", 'export const VERSION = "1.0.0";'] },
+  });
+  // It was installed from a ZIP whose guide was not the published one.
+  const mio = carpeta({ "a.js": "1\n", "INSTALAR.md": "del ZIP\n", "src/version.js": 'export const VERSION = "1.0.0";' });
+  const antes = sacarAnterior(nuevaVersion, versionDe(mio));
+  carpetas.push(antes);
+  const plan = planear({ mio, antes, nueva: nuevaVersion });
+  assert.deepEqual([plan.choques, plan.nuevos, plan.cambian], [[], [], ["INSTALAR.md", "a.js", "src/version.js"]]);
+  assert.equal(versionDe(carpeta({ "package.json": { version: "0.1.0" } })), "0.1.0");
+  assert.throws(() => sacarAnterior(nuevaVersion, "3.0.0"), /no trae la versión 3\.0\.0/);
+  assert.throws(() => sacarAnterior(mio, "1.0.0"), /Falta anteriores\.json/);
 });
 
 test("a version that rewrites a published table is refused", () => {

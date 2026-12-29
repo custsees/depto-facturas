@@ -1,5 +1,31 @@
 [
   {
+    "version": "0.12.0",
+    "fecha": "2026-12-29",
+    "tipo": "novedad",
+    "datos": "igual",
+    "es": {
+      "titulo": "Las mejoras ahora llegan desde Nuestra Oferta",
+      "cambios": [
+        "Tu oficina busca las mejoras en el sitio de Nuestra Oferta. Sin esta versión, dejará de avisarte cuando haya algo nuevo.",
+        "Descargas cada versión en Mis departamentos, con tu correo y sin contraseña."
+      ],
+      "funciones": [
+        { "nombre": "Mejoras desde Mis departamentos", "mejora": "Sigues recibiendo los avisos, y descargas cada mejora con tu correo.", "uso": "En Mi negocio, toca Ver qué hay de nuevo.", "ruta": "/actualizar", "area": "negocio" }
+      ]
+    },
+    "en": {
+      "titulo": "Improvements now come from Nuestra Oferta",
+      "cambios": [
+        "Your office looks for improvements on the Nuestra Oferta site. Without this version, it will stop telling you when there is something new.",
+        "You download each version in My departments, with your email and no password."
+      ],
+      "funciones": [
+        { "nombre": "Improvements from My departments", "mejora": "You keep getting the notices, and download each improvement with your email.", "uso": "In My business, tap See what's new.", "ruta": "/actualizar", "area": "negocio" }
+      ]
+    }
+  },
+  {
     "version": "0.11.0",
     "fecha": "2026-12-26",
     "tipo": "novedad",
